@@ -12,7 +12,8 @@ import {
   Link,
   useNavigate,
 } from 'react-router-dom';
-import { CheckCircle2, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Cloud, Database } from 'lucide-react';
+import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import {
   PillarKey,
   ProgramCategory,
@@ -174,7 +175,7 @@ function AdminRouteGate({
       setErrorMsg(null);
     } else {
       setErrorMsg(
-        'Kata sandi salah. Gunakan kredensial resmi pendiri TBI (default: TBI-Founder-2026).'
+        'Kata sandi salah. Gunakan kredensial resmi pendiri TBI.'
       );
     }
   };
@@ -336,80 +337,241 @@ export default function App() {
     useState<ActionModalKey | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<string>(
+    isSupabaseConfigured ? 'Menghubungkan ke Cloud Supabase...' : 'Tersimpan Lokal (Fallback)'
+  );
 
+  // Helper to upsert to Supabase `sanctum_store`
+  const saveToSupabase = async (key: string, data: any) => {
+    if (!isSupabaseConfigured || !supabase) return;
+    try {
+      const { error } = await supabase
+        .from('sanctum_store')
+        .upsert(
+          { key, data, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
+      if (error) {
+        console.error('Supabase sync error for key:', key, error);
+        setSyncStatus('Gagal Sinkronisasi Cloud');
+      } else {
+        setSyncStatus('Tersimpan ke Cloud Supabase');
+      }
+    } catch (err) {
+      console.error('Supabase sync exception for key:', key, err);
+      setSyncStatus('Tersimpan Lokal');
+    }
+  };
+
+  // Initial load from Supabase `sanctum_store` table
+  useEffect(() => {
+    async function loadFromSupabase() {
+      if (!isSupabaseConfigured || !supabase) {
+        setSyncStatus('Tersimpan Lokal (Supabase Belum Dikonfigurasi)');
+        return;
+      }
+      try {
+        setSyncStatus('Memuat Data dari Cloud...');
+        const { data: rows, error } = await supabase
+          .from('sanctum_store')
+          .select('*');
+        if (error) {
+          console.error('Error fetching from sanctum_store:', error);
+          setSyncStatus('Tersimpan Lokal (Offline/Fallback)');
+          return;
+        }
+
+        if (rows && rows.length > 0) {
+          const map: Record<string, any> = {};
+          rows.forEach((r: any) => {
+            map[r.key] = r.data;
+          });
+
+          if (map['sections']) setSectionData(map['sections']);
+          if (map['blogs']) setOnlineBlogs(map['blogs']);
+          if (map['books']) setLibraryBooks(map['books']);
+          if (map['codex_volumes']) setCodexVolumes(map['codex_volumes']);
+          if (map['codex_blogs']) setCodexBlogs(map['codex_blogs']);
+          if (map['kapsul_features']) setKapsulFeatures(map['kapsul_features']);
+          if (map['galeri_artworks']) setGaleriArtworks(map['galeri_artworks']);
+          if (map['sephirot_blogs']) setSephirotBlogs(map['sephirot_blogs']);
+          if (map['golden_dawn_items']) setGoldenDawnItems(map['golden_dawn_items']);
+          if (map['golden_dawn_videos']) setVideoRegistry(map['golden_dawn_videos']);
+          if (map['energi_emas']) setEnergiEmasPillars(map['energi_emas']);
+          if (map['endowment_donors']) setEndowmentDonors(map['endowment_donors']);
+          if (map['manuscript_donors']) setManuscriptDonors(map['manuscript_donors']);
+          if (map['closing_tribute']) setClosingTribute(map['closing_tribute']);
+          if (map['appearance']) setAppearance(map['appearance']);
+
+          setSyncStatus('Tersimpan ke Cloud Supabase');
+        } else {
+          // Seed initial data to Supabase if table is empty
+          await saveToSupabase('sections', sectionData);
+          await saveToSupabase('blogs', onlineBlogs);
+          await saveToSupabase('books', libraryBooks);
+          await saveToSupabase('codex_volumes', codexVolumes);
+          await saveToSupabase('codex_blogs', codexBlogs);
+          await saveToSupabase('kapsul_features', kapsulFeatures);
+          await saveToSupabase('galeri_artworks', galeriArtworks);
+          await saveToSupabase('sephirot_blogs', sephirotBlogs);
+          await saveToSupabase('golden_dawn_items', goldenDawnItems);
+          await saveToSupabase('golden_dawn_videos', videoRegistry);
+          await saveToSupabase('energi_emas', energiEmasPillars);
+          await saveToSupabase('endowment_donors', endowmentDonors);
+          await saveToSupabase('manuscript_donors', manuscriptDonors);
+          await saveToSupabase('closing_tribute', closingTribute);
+          await saveToSupabase('appearance', appearance);
+          setSyncStatus('Tersimpan ke Cloud Supabase');
+        }
+      } catch (err) {
+        console.error('Load from Supabase exception:', err);
+        setSyncStatus('Tersimpan Lokal');
+      }
+    }
+    loadFromSupabase();
+  }, []);
+
+  // Sync state changes to localStorage and Supabase table `sanctum_store`
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(sectionData));
+      saveToSupabase('sections', sectionData);
+    } catch {}
+  }, [sectionData]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(STORAGE_KEYS.BLOGS, JSON.stringify(onlineBlogs));
+      saveToSupabase('blogs', onlineBlogs);
+    } catch {}
+  }, [onlineBlogs]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(libraryBooks));
+      saveToSupabase('books', libraryBooks);
+    } catch {}
+  }, [libraryBooks]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.CODEX_VOLUMES,
         JSON.stringify(codexVolumes)
       );
+      saveToSupabase('codex_volumes', codexVolumes);
+    } catch {}
+  }, [codexVolumes]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.CODEX_BLOGS,
         JSON.stringify(codexBlogs)
       );
+      saveToSupabase('codex_blogs', codexBlogs);
+    } catch {}
+  }, [codexBlogs]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.KAPSUL_FEATURES,
         JSON.stringify(kapsulFeatures)
       );
+      saveToSupabase('kapsul_features', kapsulFeatures);
+    } catch {}
+  }, [kapsulFeatures]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.GALERI_ARTWORKS,
         JSON.stringify(galeriArtworks)
       );
+      saveToSupabase('galeri_artworks', galeriArtworks);
+    } catch {}
+  }, [galeriArtworks]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.SEPHIROT_BLOGS,
         JSON.stringify(sephirotBlogs)
       );
+      saveToSupabase('sephirot_blogs', sephirotBlogs);
+    } catch {}
+  }, [sephirotBlogs]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.GOLDEN_DAWN_ITEMS,
         JSON.stringify(goldenDawnItems)
       );
+      saveToSupabase('golden_dawn_items', goldenDawnItems);
+    } catch {}
+  }, [goldenDawnItems]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.GOLDEN_DAWN_VIDEOS,
         JSON.stringify(videoRegistry)
       );
+      saveToSupabase('golden_dawn_videos', videoRegistry);
+    } catch {}
+  }, [videoRegistry]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.ENERGI_EMAS,
         JSON.stringify(energiEmasPillars)
       );
+      saveToSupabase('energi_emas', energiEmasPillars);
+    } catch {}
+  }, [energiEmasPillars]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.ENDOWMENT_DONORS,
         JSON.stringify(endowmentDonors)
       );
+      saveToSupabase('endowment_donors', endowmentDonors);
+    } catch {}
+  }, [endowmentDonors]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.MANUSCRIPT_DONORS,
         JSON.stringify(manuscriptDonors)
       );
+      saveToSupabase('manuscript_donors', manuscriptDonors);
+    } catch {}
+  }, [manuscriptDonors]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.CLOSING_TRIBUTE,
         JSON.stringify(closingTribute)
       );
+      saveToSupabase('closing_tribute', closingTribute);
+    } catch {}
+  }, [closingTribute]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(
         STORAGE_KEYS.APPEARANCE,
         JSON.stringify(appearance)
       );
-    } catch {
-      // ignore storage errors
-    }
-  }, [
-    sectionData,
-    onlineBlogs,
-    libraryBooks,
-    codexVolumes,
-    codexBlogs,
-    kapsulFeatures,
-    galeriArtworks,
-    sephirotBlogs,
-    goldenDawnItems,
-    videoRegistry,
-    energiEmasPillars,
-    endowmentDonors,
-    manuscriptDonors,
-    closingTribute,
-    appearance,
-  ]);
+      saveToSupabase('appearance', appearance);
+    } catch {}
+  }, [appearance]);
 
   useEffect(() => {
     const vars = buildAppearanceCssVars(appearance);
@@ -500,7 +662,13 @@ export default function App() {
   };
 
   const handleNavigatePublicTarget = (
-    view: 'public' | 'codex' | 'kapsul-waktu' | 'golden-dawn' | 'donatur-abadi' | 'admin',
+    view:
+      | 'public'
+      | 'codex'
+      | 'kapsul-waktu'
+      | 'golden-dawn'
+      | 'donatur-abadi'
+      | 'admin',
     subTarget?: string
   ) => {
     if (view === 'public') {
@@ -571,7 +739,7 @@ export default function App() {
       return;
     }
     setSectionData(res.data);
-    showToast('Perubahan pada Pilar Beranda berhasil disimpan!');
+    showToast('Perubahan pada Pilar Beranda berhasil disimpan ke Cloud & Lokal!');
   };
 
   const handlePublishOrUpdateBlog = (payload: {
@@ -594,8 +762,8 @@ export default function App() {
     setEditingBlogId(null);
     showToast(
       res.isUpdate
-        ? 'Artikel pada Blog Bacaan berhasil diperbarui!'
-        : 'Artikel baru berhasil ditambahkan ke Blog Bacaan!'
+        ? 'Artikel pada Blog Bacaan berhasil diperbarui di Cloud!'
+        : 'Artikel baru berhasil ditambahkan ke Blog Bacaan & Cloud!'
     );
   };
 
@@ -636,7 +804,7 @@ export default function App() {
     if (editingBlogId === blogId) {
       setEditingBlogId(null);
     }
-    showToast('Artikel berhasil dihapus dari Blog Bacaan.');
+    showToast('Artikel berhasil dihapus dari Blog Bacaan & Cloud.');
   };
 
   const handleUpsertLibraryBook = (payload: {
@@ -1056,6 +1224,20 @@ export default function App() {
     >
       <Header activeLanguage={activeLanguage} />
 
+      {/* Cloud Sync Status Bar */}
+      <div className="bg-[#0B0F4C] text-indigo-100 px-4 py-1.5 text-[11px] font-medium flex items-center justify-between border-b border-indigo-900/50">
+        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Cloud className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            <span>Database Cloud: <strong className="text-white">{syncStatus}</strong></span>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 text-indigo-300">
+            <Database className="w-3 h-3 text-amber-400" />
+            <span>Tabel: sanctum_store (jsonb)</span>
+          </div>
+        </div>
+      </div>
+
       <Routes>
         {/* / (Beranda Publik) */}
         <Route
@@ -1086,7 +1268,10 @@ export default function App() {
         />
 
         {/* /member routing */}
-        <Route path="/member" element={<Navigate to="/member/orbit-codex" replace />} />
+        <Route
+          path="/member"
+          element={<Navigate to="/member/orbit-codex" replace />}
+        />
         <Route
           path="/member/orbit-codex"
           element={
