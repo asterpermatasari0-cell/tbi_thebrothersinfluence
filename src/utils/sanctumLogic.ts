@@ -3462,7 +3462,15 @@ export type FounderAdminTab =
   | 'codex'
   | 'kapsul'
   | 'golden-dawn'
-  | 'donatur';
+  | 'donatur'
+  | 'member-invite';
+
+export interface MemberDirectoryEntry {
+  email: string;
+  full_name: string;
+  phone_number: string;
+  activated_at: string;
+}
 
 export interface ClosingTributeGatekeeper {
   role: string;
