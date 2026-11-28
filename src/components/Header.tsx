@@ -27,7 +27,10 @@ import {
   Video,
   Crown,
   Award,
+  LogOut,
+  UserCheck,
 } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
 import {
   SiteLanguage,
   ORBIT_CODEX_SUBMENU,
@@ -50,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
   const [goldenDawnDropdownOpen, setGoldenDawnDropdownOpen] = useState(false);
   const [donaturDropdownOpen, setDonaturDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [memberUser, setMemberUser] = useState<any>(null);
 
   const berandaRef = useRef<HTMLDivElement>(null);
   const codexRef = useRef<HTMLDivElement>(null);
@@ -62,6 +66,25 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
     key: null,
     at: 0,
   });
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setMemberUser(session?.user || null);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_e, s) => {
+      setMemberUser(s?.user || null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    navigate('/');
+  };
 
   const openDropdown = (target: DropdownKey | null) => {
     setBerandaDropdownOpen(target === 'beranda');
@@ -145,6 +168,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
   const isKapsulActive = location.pathname.startsWith('/member/kapsul-waktu');
   const isGoldenDawnActive = location.pathname.startsWith('/member/golden-dawn');
   const isDonaturActive = location.pathname.startsWith('/member/donatur-abadi');
+  const isMemberArea = location.pathname.startsWith('/member');
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
@@ -171,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
             aria-label="Navigasi Utama"
             className="hidden xl:flex items-center gap-3.5 2xl:gap-5"
           >
-            {/* 1. Menu Tarik-Turun: Beranda */}
+            {/* 1. Menu Beranda */}
             <div
               ref={berandaRef}
               className="relative"
@@ -202,7 +226,6 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 />
               </button>
 
-              {/* Submenu Tarik-Turun Beranda */}
               <div
                 className={`absolute left-0 top-full pt-2 w-96 z-50 transition-all duration-150 ${
                   berandaDropdownOpen
@@ -295,7 +318,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               </div>
             </div>
 
-            {/* 2. Tepat di Sebelah Kanan Menu Beranda: Orbit Codex */}
+            {/* 2. Orbit Codex */}
             <div
               ref={codexRef}
               className="relative"
@@ -322,7 +345,6 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 />
               </Link>
 
-              {/* Submenu Tarik-Turun Orbit Codex */}
               <div
                 className={`absolute left-0 top-full pt-2 w-88 z-50 transition-all duration-150 ${
                   codexDropdownOpen
@@ -355,9 +377,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                           )}
                           <Link
                             to="/member/orbit-codex"
-                            onClick={() => {
-                              setCodexDropdownOpen(false);
-                            }}
+                            onClick={() => setCodexDropdownOpen(false)}
                             className="flex items-start gap-3 p-2 rounded-xl transition hover:bg-slate-50 group"
                           >
                             <div
@@ -401,7 +421,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               </div>
             </div>
 
-            {/* 3. Di Sebelah Kanan Menu Tarik-Turun: Kapsul Waktu */}
+            {/* 3. Kapsul Waktu */}
             <div
               ref={kapsulRef}
               className="relative"
@@ -428,7 +448,6 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 />
               </Link>
 
-              {/* Submenu Kapsul Waktu */}
               <div
                 className={`absolute left-0 top-full pt-2 w-92 z-50 transition-all duration-150 ${
                   kapsulDropdownOpen
@@ -471,8 +490,6 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                                   ? 'bg-amber-50 text-[#C59B27] group-hover:bg-[#141888] group-hover:text-white'
                                   : isSephirot
                                   ? 'bg-purple-100 text-[#5B21B6] group-hover:bg-[#5B21B6] group-hover:text-white'
-                                  : idx === 0
-                                  ? 'bg-[#141888]/10 text-[#141888] group-hover:bg-[#141888] group-hover:text-white'
                                   : 'bg-[#141888]/10 text-[#141888] group-hover:bg-[#141888] group-hover:text-white'
                               }`}
                             >
@@ -508,7 +525,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               </div>
             </div>
 
-            {/* 4. Menu Tarik-Turun: Golden Dawn */}
+            {/* 4. Golden Dawn */}
             <div
               ref={goldenDawnRef}
               className="relative"
@@ -616,7 +633,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               </div>
             </div>
 
-            {/* 5. Menu Tarik-Turun: Donatur Abadi */}
+            {/* 5. Donatur Abadi */}
             <div
               ref={donaturRef}
               className="relative"
@@ -725,8 +742,39 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
             </a>
           </nav>
 
-          {/* Zone 3: Mobile Menu Toggle (Admin button removed from public header per specs) */}
+          {/* Zone 3: Member Session / "Masuk Ruang Member" / Mobile Menu */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* If in member area and logged in, show user info & Logout */}
+            {isMemberArea && memberUser && (
+              <div className="hidden md:flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+                <div className="flex items-center gap-1.5 text-slate-900 font-bold">
+                  <UserCheck className="w-4 h-4 text-[#141888]" />
+                  <span className="truncate max-w-[130px]">
+                    {memberUser.user_metadata?.full_name || memberUser.email}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B0F4C] text-amber-300 font-semibold hover:bg-[#141888] transition cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            )}
+
+            {/* If on public homepage, show "Masuk Ruang Member" button */}
+            {isPublicActive && (
+              <Link
+                to="/member"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-gradient-to-r from-[#141888] via-[#1E1B4B] to-[#5B21B6] text-white shadow-[0_8px_20px_rgba(20,24,136,0.22)] hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
+              >
+                <KeyRound className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+                <span>Masuk Ruang Member</span>
+              </Link>
+            )}
+
             <button
               type="button"
               aria-label={
@@ -749,6 +797,39 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="xl:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto">
+          {/* Member info in mobile drawer */}
+          {isMemberArea && memberUser && (
+            <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-serif uppercase tracking-wider text-indigo-700 font-semibold">
+                  Anggota Aktif
+                </p>
+                <p className="text-xs font-bold text-slate-900 truncate max-w-[180px]">
+                  {memberUser.user_metadata?.full_name || memberUser.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-3 py-1.5 rounded-xl bg-[#0B0F4C] text-amber-300 font-semibold text-xs flex items-center gap-1.5 shadow"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Keluar
+              </button>
+            </div>
+          )}
+
+          {isPublicActive && (
+            <div className="p-2">
+              <Link
+                to="/member"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#141888] to-[#5B21B6] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md"
+              >
+                <KeyRound className="w-4 h-4 text-amber-300" /> Masuk Ruang Member
+              </Link>
+            </div>
+          )}
+
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
             <p className="text-xs font-serif font-bold uppercase tracking-wider text-[#141888] mb-2">
               Submenu Beranda

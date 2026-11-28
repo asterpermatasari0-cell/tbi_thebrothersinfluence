@@ -256,6 +256,274 @@ function AdminRouteGate({
   );
 }
 
+function MemberRouteGate({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    setSubmitting(false);
+    if (error) {
+      setErrorMsg(
+        error.message ||
+          'Gagal masuk. Periksa kembali email dan kata sandi Anda.'
+      );
+    } else {
+      setSuccessMsg('Berhasil masuk ke Ruang Member TBI.');
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    if (password.length < 6) {
+      setErrorMsg('Kata sandi minimal harus 6 karakter.');
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+        },
+      },
+    });
+    setSubmitting(false);
+    if (error) {
+      setErrorMsg(
+        error.message || 'Gagal mendaftar. Email mungkin sudah terdaftar.'
+      );
+    } else {
+      setSuccessMsg(
+        'Pendaftaran berhasil! Silakan periksa email Anda untuk konfirmasi atau masuk sekarang.'
+      );
+      setAuthTab('login');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen esoteric-white-bg flex items-center justify-center p-4">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 border-4 border-[#141888] border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-xs font-serif text-slate-600 tracking-wider">
+            Memverifikasi Otoritas Anggota Sanctum...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!supabase || session) {
+    return <>{children}</>;
+  }
+
+  return (
+    <div className="min-h-[85vh] esoteric-white-bg flex flex-col items-center justify-center px-4 py-12">
+      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200/95 shadow-[0_24px_60px_rgba(11,15,76,0.18)] p-8 space-y-6">
+        <div className="text-center space-y-2">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#141888] text-white flex items-center justify-center font-bold text-lg shadow-md">
+            TBI
+          </div>
+          <h1 className="font-serif font-bold text-2xl text-slate-950">
+            Portal Anggota Sanctum
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Akses eksklusif ruang literasi dan kesadaran The Brothers Influence.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl">
+          <button
+            type="button"
+            onClick={() => {
+              setAuthTab('login');
+              setErrorMsg(null);
+              setSuccessMsg(null);
+            }}
+            className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
+              authTab === 'login'
+                ? 'bg-white text-[#141888] shadow-sm'
+                : 'text-slate-600 hover:text-slate-950'
+            }`}
+          >
+            Masuk Anggota
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthTab('register');
+              setErrorMsg(null);
+              setSuccessMsg(null);
+            }}
+            className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
+              authTab === 'register'
+                ? 'bg-white text-[#141888] shadow-sm'
+                : 'text-slate-600 hover:text-slate-950'
+            }`}
+          >
+            Daftar Baru
+          </button>
+        </div>
+
+        {errorMsg && (
+          <p className="text-xs text-rose-600 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
+            {errorMsg}
+          </p>
+        )}
+
+        {successMsg && (
+          <p className="text-xs text-emerald-700 font-medium bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+            {successMsg}
+          </p>
+        )}
+
+        {authTab === 'login' ? (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Alamat Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="anggota@thebrothersinfluence.org"
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Kata Sandi
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Masukkan kata sandi..."
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Memproses...' : 'Masuk ke Ruang Member'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleRegister} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Nama Lengkap
+              </label>
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Nama Lengkap Anda..."
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Alamat Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="anggota@thebrothersinfluence.org"
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Kata Sandi (Minimal 6 Karakter)
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Buat kata sandi..."
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+                minLength={6}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Mendaftarkan...' : 'Daftar Anggota Baru'}
+            </button>
+          </form>
+        )}
+
+        <div className="pt-4 border-t border-slate-100 text-center">
+          <Link
+            to="/"
+            className="text-xs font-semibold text-[#141888] hover:underline"
+          >
+            ← Kembali ke Beranda Publik TBI
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const navigate = useNavigate();
 
@@ -1291,89 +1559,100 @@ export default function App() {
           }
         />
 
-        {/* /member routing */}
+        {/* /member/* protected routes */}
         <Route
-          path="/member"
-          element={<Navigate to="/member/orbit-codex" replace />}
-        />
-        <Route
-          path="/member/orbit-codex"
+          path="/member/*"
           element={
-            <OrbitCodexView
-              activeCodexPage={activeCodexPage}
-              codexVolumes={codexVolumes}
-              codexBlogs={codexBlogs}
-              onAddCodexBlog={(payload) => handleUpsertCodexBlog(payload)}
-              onNavigateCodexSection={handleNavigateCodexSection}
-              onOpenFounderDashboard={() => openFounderDashboard('codex')}
-              onBackToBeranda={() => {
-                navigate('/');
-                window.scrollTo(0, 0);
-              }}
-              onNavigatePublicTarget={handleNavigatePublicTarget}
-              fontScale={appearance.fontScale}
-              onChangeFontScale={handleChangeBetaFontScale}
-            />
-          }
-        />
-        <Route
-          path="/member/kapsul-waktu"
-          element={
-            <KapsulWaktuView
-              activeSubmenu={activeKapsulSubmenu}
-              kapsulFeatures={kapsulFeatures}
-              galeriArtworks={galeriArtworks}
-              sephirotBlogs={sephirotBlogs}
-              onSelectSubmenu={handleNavigateKapsulWaktu}
-              onOpenFounderDashboard={() => openFounderDashboard('kapsul')}
-              onBackToBeranda={() => {
-                navigate('/');
-                window.scrollTo(0, 0);
-              }}
-              onNavigatePublicTarget={handleNavigatePublicTarget}
-              fontScale={appearance.fontScale}
-              onChangeFontScale={handleChangeBetaFontScale}
-            />
-          }
-        />
-        <Route
-          path="/member/golden-dawn"
-          element={
-            <GoldenDawnView
-              activeSubmenu={activeGoldenDawnSubmenu}
-              goldenDawnItems={goldenDawnItems}
-              videoRegistry={videoRegistry}
-              energiEmasPillars={energiEmasPillars}
-              onSelectSubmenu={handleNavigateGoldenDawn}
-              onOpenFounderDashboard={() => openFounderDashboard('golden-dawn')}
-              onBackToBeranda={() => {
-                navigate('/');
-                window.scrollTo(0, 0);
-              }}
-              onNavigatePublicTarget={handleNavigatePublicTarget}
-              fontScale={appearance.fontScale}
-              onChangeFontScale={handleChangeBetaFontScale}
-            />
-          }
-        />
-        <Route
-          path="/member/donatur-abadi"
-          element={
-            <DonaturAbadiView
-              activeSubmenu={activeDonaturAbadiSubmenu}
-              endowmentDonors={endowmentDonors}
-              manuscriptDonors={manuscriptDonors}
-              closingTribute={closingTribute}
-              onSelectSubmenu={handleNavigateDonaturAbadi}
-              onOpenFounderDashboard={() => openFounderDashboard('donatur')}
-              onBackToBeranda={() => {
-                navigate('/');
-                window.scrollTo(0, 0);
-              }}
-              onNavigatePublicTarget={handleNavigatePublicTarget}
-              fontScale={appearance.fontScale}
-              onChangeFontScale={handleChangeBetaFontScale}
-            />
+            <MemberRouteGate>
+              <Routes>
+                <Route
+                  path="/"
+                  element={<Navigate to="/member/orbit-codex" replace />}
+                />
+                <Route
+                  path="/orbit-codex"
+                  element={
+                    <OrbitCodexView
+                      activeCodexPage={activeCodexPage}
+                      codexVolumes={codexVolumes}
+                      codexBlogs={codexBlogs}
+                      onAddCodexBlog={(payload) => handleUpsertCodexBlog(payload)}
+                      onNavigateCodexSection={handleNavigateCodexSection}
+                      onOpenFounderDashboard={() => openFounderDashboard('codex')}
+                      onBackToBeranda={() => {
+                        navigate('/');
+                        window.scrollTo(0, 0);
+                      }}
+                      onNavigatePublicTarget={handleNavigatePublicTarget}
+                      fontScale={appearance.fontScale}
+                      onChangeFontScale={handleChangeBetaFontScale}
+                    />
+                  }
+                />
+                <Route
+                  path="/kapsul-waktu"
+                  element={
+                    <KapsulWaktuView
+                      activeSubmenu={activeKapsulSubmenu}
+                      kapsulFeatures={kapsulFeatures}
+                      galeriArtworks={galeriArtworks}
+                      sephirotBlogs={sephirotBlogs}
+                      onSelectSubmenu={handleNavigateKapsulWaktu}
+                      onOpenFounderDashboard={() => openFounderDashboard('kapsul')}
+                      onBackToBeranda={() => {
+                        navigate('/');
+                        window.scrollTo(0, 0);
+                      }}
+                      onNavigatePublicTarget={handleNavigatePublicTarget}
+                      fontScale={appearance.fontScale}
+                      onChangeFontScale={handleChangeBetaFontScale}
+                    />
+                  }
+                />
+                <Route
+                  path="/golden-dawn"
+                  element={
+                    <GoldenDawnView
+                      activeSubmenu={activeGoldenDawnSubmenu}
+                      goldenDawnItems={goldenDawnItems}
+                      videoRegistry={videoRegistry}
+                      energiEmasPillars={energiEmasPillars}
+                      onSelectSubmenu={handleNavigateGoldenDawn}
+                      onOpenFounderDashboard={() =>
+                        openFounderDashboard('golden-dawn')
+                      }
+                      onBackToBeranda={() => {
+                        navigate('/');
+                        window.scrollTo(0, 0);
+                      }}
+                      onNavigatePublicTarget={handleNavigatePublicTarget}
+                      fontScale={appearance.fontScale}
+                      onChangeFontScale={handleChangeBetaFontScale}
+                    />
+                  }
+                />
+                <Route
+                  path="/donatur-abadi"
+                  element={
+                    <DonaturAbadiView
+                      activeSubmenu={activeDonaturAbadiSubmenu}
+                      endowmentDonors={endowmentDonors}
+                      manuscriptDonors={manuscriptDonors}
+                      closingTribute={closingTribute}
+                      onSelectSubmenu={handleNavigateDonaturAbadi}
+                      onOpenFounderDashboard={() => openFounderDashboard('donatur')}
+                      onBackToBeranda={() => {
+                        navigate('/');
+                        window.scrollTo(0, 0);
+                      }}
+                      onNavigatePublicTarget={handleNavigatePublicTarget}
+                      fontScale={appearance.fontScale}
+                      onChangeFontScale={handleChangeBetaFontScale}
+                    />
+                  }
+                />
+              </Routes>
+            </MemberRouteGate>
           }
         />
 
