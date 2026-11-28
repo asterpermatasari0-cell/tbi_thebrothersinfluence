@@ -174,9 +174,7 @@ function AdminRouteGate({
       setIsAuthenticated(true);
       setErrorMsg(null);
     } else {
-      setErrorMsg(
-        'Kata sandi salah. Gunakan kredensial resmi pendiri TBI.'
-      );
+      setErrorMsg('Kata sandi salah. Gunakan kredensial resmi pendiri TBI.');
     }
   };
 
@@ -338,12 +336,15 @@ export default function App() {
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<string>(
-    isSupabaseConfigured ? 'Menghubungkan ke Cloud Supabase...' : 'Tersimpan Lokal (Fallback)'
+    isSupabaseConfigured
+      ? 'Menghubungkan ke Cloud Supabase...'
+      : 'Tersimpan Lokal (Fallback)'
   );
+  const [isCloudReady, setIsCloudReady] = useState(false);
 
   // Helper to upsert to Supabase `sanctum_store`
   const saveToSupabase = async (key: string, data: any) => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isCloudReady || !isSupabaseConfigured || !supabase) return;
     try {
       const { error } = await supabase
         .from('sanctum_store')
@@ -368,6 +369,7 @@ export default function App() {
     async function loadFromSupabase() {
       if (!isSupabaseConfigured || !supabase) {
         setSyncStatus('Tersimpan Lokal (Supabase Belum Dikonfigurasi)');
+        setIsCloudReady(true);
         return;
       }
       try {
@@ -395,11 +397,13 @@ export default function App() {
           if (map['kapsul_features']) setKapsulFeatures(map['kapsul_features']);
           if (map['galeri_artworks']) setGaleriArtworks(map['galeri_artworks']);
           if (map['sephirot_blogs']) setSephirotBlogs(map['sephirot_blogs']);
-          if (map['golden_dawn_items']) setGoldenDawnItems(map['golden_dawn_items']);
+          if (map['golden_dawn_items'])
+            setGoldenDawnItems(map['golden_dawn_items']);
           if (map['golden_dawn_videos']) setVideoRegistry(map['golden_dawn_videos']);
           if (map['energi_emas']) setEnergiEmasPillars(map['energi_emas']);
           if (map['endowment_donors']) setEndowmentDonors(map['endowment_donors']);
-          if (map['manuscript_donors']) setManuscriptDonors(map['manuscript_donors']);
+          if (map['manuscript_donors'])
+            setManuscriptDonors(map['manuscript_donors']);
           if (map['closing_tribute']) setClosingTribute(map['closing_tribute']);
           if (map['appearance']) setAppearance(map['appearance']);
 
@@ -426,6 +430,8 @@ export default function App() {
       } catch (err) {
         console.error('Load from Supabase exception:', err);
         setSyncStatus('Tersimpan Lokal');
+      } finally {
+        setIsCloudReady(true);
       }
     }
     loadFromSupabase();
@@ -433,27 +439,31 @@ export default function App() {
 
   // Sync state changes to localStorage and Supabase table `sanctum_store`
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(sectionData));
       saveToSupabase('sections', sectionData);
     } catch {}
-  }, [sectionData]);
+  }, [sectionData, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(STORAGE_KEYS.BLOGS, JSON.stringify(onlineBlogs));
       saveToSupabase('blogs', onlineBlogs);
     } catch {}
-  }, [onlineBlogs]);
+  }, [onlineBlogs, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(libraryBooks));
       saveToSupabase('books', libraryBooks);
     } catch {}
-  }, [libraryBooks]);
+  }, [libraryBooks, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.CODEX_VOLUMES,
@@ -461,9 +471,10 @@ export default function App() {
       );
       saveToSupabase('codex_volumes', codexVolumes);
     } catch {}
-  }, [codexVolumes]);
+  }, [codexVolumes, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.CODEX_BLOGS,
@@ -471,9 +482,10 @@ export default function App() {
       );
       saveToSupabase('codex_blogs', codexBlogs);
     } catch {}
-  }, [codexBlogs]);
+  }, [codexBlogs, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.KAPSUL_FEATURES,
@@ -481,9 +493,10 @@ export default function App() {
       );
       saveToSupabase('kapsul_features', kapsulFeatures);
     } catch {}
-  }, [kapsulFeatures]);
+  }, [kapsulFeatures, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.GALERI_ARTWORKS,
@@ -491,9 +504,10 @@ export default function App() {
       );
       saveToSupabase('galeri_artworks', galeriArtworks);
     } catch {}
-  }, [galeriArtworks]);
+  }, [galeriArtworks, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.SEPHIROT_BLOGS,
@@ -501,9 +515,10 @@ export default function App() {
       );
       saveToSupabase('sephirot_blogs', sephirotBlogs);
     } catch {}
-  }, [sephirotBlogs]);
+  }, [sephirotBlogs, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.GOLDEN_DAWN_ITEMS,
@@ -511,9 +526,10 @@ export default function App() {
       );
       saveToSupabase('golden_dawn_items', goldenDawnItems);
     } catch {}
-  }, [goldenDawnItems]);
+  }, [goldenDawnItems, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.GOLDEN_DAWN_VIDEOS,
@@ -521,9 +537,10 @@ export default function App() {
       );
       saveToSupabase('golden_dawn_videos', videoRegistry);
     } catch {}
-  }, [videoRegistry]);
+  }, [videoRegistry, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.ENERGI_EMAS,
@@ -531,9 +548,10 @@ export default function App() {
       );
       saveToSupabase('energi_emas', energiEmasPillars);
     } catch {}
-  }, [energiEmasPillars]);
+  }, [energiEmasPillars, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.ENDOWMENT_DONORS,
@@ -541,9 +559,10 @@ export default function App() {
       );
       saveToSupabase('endowment_donors', endowmentDonors);
     } catch {}
-  }, [endowmentDonors]);
+  }, [endowmentDonors, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.MANUSCRIPT_DONORS,
@@ -551,9 +570,10 @@ export default function App() {
       );
       saveToSupabase('manuscript_donors', manuscriptDonors);
     } catch {}
-  }, [manuscriptDonors]);
+  }, [manuscriptDonors, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.CLOSING_TRIBUTE,
@@ -561,9 +581,10 @@ export default function App() {
       );
       saveToSupabase('closing_tribute', closingTribute);
     } catch {}
-  }, [closingTribute]);
+  }, [closingTribute, isCloudReady]);
 
   useEffect(() => {
+    if (!isCloudReady) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.APPEARANCE,
@@ -571,7 +592,7 @@ export default function App() {
       );
       saveToSupabase('appearance', appearance);
     } catch {}
-  }, [appearance]);
+  }, [appearance, isCloudReady]);
 
   useEffect(() => {
     const vars = buildAppearanceCssVars(appearance);
@@ -1229,7 +1250,10 @@ export default function App() {
         <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Cloud className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-            <span>Database Cloud: <strong className="text-white">{syncStatus}</strong></span>
+            <span>
+              Database Cloud:{' '}
+              <strong className="text-white">{syncStatus}</strong>
+            </span>
           </div>
           <div className="hidden sm:flex items-center gap-2 text-indigo-300">
             <Database className="w-3 h-3 text-amber-400" />
