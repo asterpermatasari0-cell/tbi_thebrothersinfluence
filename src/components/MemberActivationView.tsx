@@ -5,248 +5,320 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, UserCheck, KeyRound, Phone, User, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, UserCheck, Phone, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
 export const MemberActivationView: React.FC = () => {
   const navigate = useNavigate();
-  const [session, setSession] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [hasInviteSession, setHasInviteSession] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string>('');
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
+    const client = supabase;
+    if (!client) {
+      setCheckingSession(false);
       return;
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session?.user?.user_metadata?.full_name) {
-        setFullName(session.user.user_metadata.full_name);
+    let mounted = true;
+
+    const applySessionUser = (session: any) => {
+      if (!mounted) return;
+      if (session?.user) {
+        setHasInviteSession(true);
+        setUserEmail(session.user.email || '');
+        if (session.user.user_metadata?.full_name) {
+          setFullName((prev) => prev || session.user.user_metadata.full_name);
+        }
+        if (session.user.user_metadata?.phone_number) {
+          setPhoneNumber((prev) => prev || session.user.user_metadata.phone_number);
+        }
       }
-      setLoading(false);
-    });
+      setCheckingSession(false);
+    };
+
+    const initInviteSession = async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        if (code) {
+          const { data } = await client.auth.exchangeCodeForSession(code);
+          if (data?.session) {
+            applySessionUser(data.session);
+            return;
+          }
+        }
+
+        const {
+          data: { session },
+        } = await client.auth.getSession();
+        applySessionUser(session);
+      } catch (err) {
+        console.error('Invite session check error:', err);
+        if (mounted) setCheckingSession(false);
+      }
+    };
+
+    initInviteSession();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user?.user_metadata?.full_name) {
-        setFullName(session.user.user_metadata.full_name);
+    } = client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        applySessionUser(session);
       }
-      setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const handleActivateAccount = async (e: React.FormEvent) => {
+  const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase || !session) return;
-    if (newPassword.length < 6) {
-      setErrorMsg('Kata sandi baru minimal harus 6 karakter.');
+    if (!supabase) {
+      setErrorMsg('Layanan autentikasi Supabase belum dikonfigurasi.');
+      return;
+    }
+
+    if (!fullName.trim()) {
+      setErrorMsg('Nama lengkap wajib diisi.');
       return;
     }
     if (!phoneNumber.trim()) {
       setErrorMsg('Nomor HP / WhatsApp wajib diisi.');
       return;
     }
+    if (password.length < 6) {
+      setErrorMsg('Kata sandi baru minimal harus 6 karakter.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg('Konfirmasi kata sandi tidak cocok.');
+      return;
+    }
 
-    setSubmitting(true);
+    setLoading(true);
     setErrorMsg(null);
+    setSuccessMsg(null);
 
     try {
-      // 1. Update user password and metadata in Supabase Auth
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
+      const { data: authData, error: authError } = await supabase.auth.updateUser({
+        password,
         data: {
-          full_name: fullName,
-          phone_number: phoneNumber,
+          full_name: fullName.trim(),
+          phone_number: phoneNumber.trim(),
         },
       });
 
-      if (updateError) {
-        throw updateError;
+      if (authError) {
+        setErrorMsg(authError.message || 'Gagal memperbarui profil akun.');
+        setLoading(false);
+        return;
       }
 
-      // 2. Save to member_directory in sanctum_store table
-      const email = session.user.email;
-      const activatedAt = new Date().toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
+      const user = authData.user;
+      if (user) {
+        const { data: storeRow } = await supabase
+          .from('sanctum_store')
+          .select('*')
+          .eq('key', 'member_directory')
+          .maybeSingle();
 
-      // Fetch existing member_directory from sanctum_store
-      const { data: storeRow } = await supabase
-        .from('sanctum_store')
-        .select('data')
-        .eq('key', 'member_directory')
-        .single();
+        let directory: any[] = storeRow?.data || [];
+        if (!Array.isArray(directory)) directory = [];
 
-      let directory = Array.isArray(storeRow?.data) ? storeRow.data : [];
-      // Remove existing entry for this email if present, then add updated
-      directory = directory.filter((m: any) => m.email !== email);
-      directory.push({
-        email,
-        full_name: fullName,
-        phone_number: phoneNumber,
-        activated_at: activatedAt,
-      });
+        const newMemberRecord = {
+          id: user.id,
+          full_name: fullName.trim(),
+          phone_number: phoneNumber.trim(),
+          email: user.email || userEmail,
+          activated_at: new Date().toISOString(),
+        };
 
-      await supabase.from('sanctum_store').upsert(
-        {
-          key: 'member_directory',
-          data: directory,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' }
-      );
+        const existingIdx = directory.findIndex(
+          (m: any) => m.id === user.id || (user.email && m.email === user.email)
+        );
+        if (existingIdx >= 0) {
+          directory[existingIdx] = newMemberRecord;
+        } else {
+          directory.push(newMemberRecord);
+        }
 
-      setSuccess(true);
+        await supabase.from('sanctum_store').upsert(
+          {
+            key: 'member_directory',
+            data: directory,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'key' }
+        );
+      }
+
+      setSuccessMsg('Akun berhasil diaktifkan! Mengarahkan ke Sanctum Utama...');
       setTimeout(() => {
-        navigate('/');
-      }, 2000);
+        navigate('/', { replace: true });
+      }, 1200);
     } catch (err: any) {
       console.error('Activation error:', err);
-      setErrorMsg(err.message || 'Gagal mengaktifkan akun. Silakan coba kembali.');
+      setErrorMsg(err.message || 'Terjadi kesalahan sistem saat aktivasi.');
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen esoteric-white-bg flex items-center justify-center p-4">
-        <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-4 border-[#141888] border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs font-serif text-slate-600 tracking-wider">
-            Menyiapkan Gerbang Aktivasi Anggota...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!session) {
-    return (
-      <div className="min-h-screen esoteric-white-bg flex flex-col items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200/95 shadow-xl p-8 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-[#C59B27] flex items-center justify-center shadow-inner">
-            <ShieldCheck className="w-7 h-7" />
-          </div>
-          <h1 className="font-serif font-bold text-xl text-slate-950">
-            Sesi Undangan Tidak Ditemukan
-          </h1>
-          <p className="text-xs text-slate-600">
-            Silakan klik tautan aktivasi resmi yang telah dikirimkan ke alamat email Gmail Anda.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="w-full py-3 rounded-xl bg-[#141888] text-white font-semibold text-sm shadow hover:bg-[#0B0F4C] transition cursor-pointer"
-          >
-            Kembali ke Beranda
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen esoteric-white-bg flex flex-col items-center justify-center px-4 py-12">
+    <div className="min-h-screen esoteric-white-bg flex flex-col items-center justify-center p-4 py-12">
       <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200/95 shadow-[0_24px_60px_rgba(11,15,76,0.18)] p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#0B0F4C] to-[#141888] text-white flex items-center justify-center shadow-lg">
-            <UserCheck className="w-7 h-7 text-amber-300" />
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#0B0F4C] to-[#141888] text-amber-300 flex items-center justify-center shadow-lg">
+            <ShieldCheck className="w-7 h-7" />
           </div>
+          <span className="text-[11px] font-serif uppercase tracking-[0.2em] text-[#141888] font-bold block">
+            Undangan Eksklusif Gmail
+          </span>
           <h1 className="font-serif font-bold text-2xl text-slate-950">
-            Aktivasi Keanggotaan Eksklusif
+            Aktivasi Keanggotaan Sanctum
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
-            Lengkapi profil Anda dan buat kata sandi baru untuk mengaktifkan akses penuh Sanctum TBI.
+            Lengkapi profil dan buat kata sandi baru untuk mengaktifkan akses penuh Anda ke The Brothers Influence.
           </p>
-          <p className="text-[11px] font-mono text-[#141888] bg-indigo-50 px-3 py-1 rounded-lg inline-block">
-            {session.user.email}
-          </p>
+          {userEmail && (
+            <p className="text-xs font-semibold text-[#5B21B6] bg-indigo-50 py-1.5 px-3 rounded-xl border border-indigo-100 inline-block">
+              Email: {userEmail}
+            </p>
+          )}
         </div>
 
-        {success ? (
-          <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-            <p className="text-sm font-bold text-emerald-900">
-              Aktivasi Berhasil! Mengalihkan ke Beranda Sanctum...
+        {checkingSession && (
+          <div className="py-4 text-center space-y-2">
+            <div className="w-8 h-8 border-3 border-[#141888] border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="text-xs font-serif text-slate-500">
+              Memverifikasi tautan undangan Gmail Anda...
             </p>
           </div>
-        ) : (
-          <form onSubmit={handleActivateAccount} className="space-y-4">
-            {errorMsg && (
-              <p className="text-xs text-rose-600 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
-                {errorMsg}
-              </p>
-            )}
+        )}
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[#C59B27]" />
-                <span>Nama Lengkap</span>
-              </label>
+        {!checkingSession && !hasInviteSession && (
+          <div className="text-xs text-amber-900 font-medium bg-amber-50 p-3.5 rounded-xl border border-amber-200 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+            <span>
+              Sesi undangan belum terdeteksi atau tautan telah kedaluwarsa. Pastikan Anda membuka halaman ini langsung dari tautan aktivasi di Gmail Anda.
+            </span>
+          </div>
+        )}
+
+        {errorMsg && (
+          <p className="text-xs text-rose-600 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
+            {errorMsg}
+          </p>
+        )}
+
+        {successMsg && (
+          <div className="text-xs text-emerald-700 font-medium bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleActivate} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+              Nama Lengkap
+            </label>
+            <div className="relative">
+              <UserCheck className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Nama Lengkap Anda..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none font-medium"
+                placeholder="Nama Lengkap Sesuai Identitas..."
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
                 required
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5 flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[#C59B27]" />
-                <span>Nomor HP / WhatsApp (Wajib)</span>
-              </label>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+              Nomor HP / WhatsApp (Wajib)
+            </label>
+            <div className="relative">
+              <Phone className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
               <input
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="081234567890"
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none font-medium"
+                placeholder="0812xxxxxxxx..."
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
                 required
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-[#C59B27]" />
-                <span>Buat Kata Sandi Baru (Min. 6 Karakter)</span>
-              </label>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+              Buat Kata Sandi Baru (Min. 6 Karakter)
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
               <input
                 type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Kata sandi baru..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none font-medium"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Kata sandi rahasia baru..."
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
                 required
                 minLength={6}
               />
             </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
-            >
-              {submitting ? 'Menyimpan Aktivasi...' : 'Aktifkan Akun & Masuk Sanctum'}
-            </button>
-          </form>
-        )}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+              Konfirmasi Kata Sandi Baru
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Ulangi kata sandi baru..."
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+                minLength={6}
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || checkingSession}
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+          >
+            {loading ? 'Mengaktifkan Akun...' : 'Simpan & Aktifkan Keanggotaan'}
+          </button>
+        </form>
+
+        <div className="pt-4 border-t border-slate-100 text-center">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="text-xs font-semibold text-[#141888] hover:underline cursor-pointer"
+          >
+            ← Kembali ke Beranda Sanctum
+          </button>
+        </div>
       </div>
     </div>
   );

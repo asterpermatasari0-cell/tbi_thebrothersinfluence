@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /ruang-kendali-pendiri
+Disallow: /member
+Disallow: /aktivasi-member

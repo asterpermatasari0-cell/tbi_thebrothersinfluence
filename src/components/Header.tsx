@@ -168,7 +168,6 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
   const isKapsulActive = location.pathname.startsWith('/member/kapsul-waktu');
   const isGoldenDawnActive = location.pathname.startsWith('/member/golden-dawn');
   const isDonaturActive = location.pathname.startsWith('/member/donatur-abadi');
-  const isMemberArea = location.pathname.startsWith('/member');
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
@@ -744,12 +743,12 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
 
           {/* Zone 3: Member Session / "Masuk Ruang Member" / Mobile Menu */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* If in member area and logged in, show user info & Logout */}
-            {isMemberArea && memberUser && (
+            {/* If member is logged in, show user info & Logout across both / and /member/* */}
+            {memberUser && (
               <div className="hidden md:flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs">
                 <div className="flex items-center gap-1.5 text-slate-900 font-bold">
                   <UserCheck className="w-4 h-4 text-[#141888]" />
-                  <span className="truncate max-w-[130px]">
+                  <span className="truncate max-w-[140px]">
                     {memberUser.user_metadata?.full_name || memberUser.email}
                   </span>
                 </div>
@@ -798,7 +797,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
       {mobileMenuOpen && (
         <div className="xl:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto">
           {/* Member info in mobile drawer */}
-          {isMemberArea && memberUser && (
+          {memberUser && (
             <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-serif uppercase tracking-wider text-indigo-700 font-semibold">
@@ -811,7 +810,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-1.5 rounded-xl bg-[#0B0F4C] text-amber-300 font-semibold text-xs flex items-center gap-1.5 shadow"
+                className="px-3 py-1.5 rounded-xl bg-[#0B0F4C] text-amber-300 font-semibold text-xs flex items-center gap-1.5 shadow cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" /> Keluar
               </button>

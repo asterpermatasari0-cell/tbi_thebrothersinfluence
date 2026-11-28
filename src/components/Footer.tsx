@@ -294,7 +294,7 @@ export const Footer: React.FC<FooterProps> = ({
               </li>
               <li>
                 <Link
-                  to="/admin"
+                  to="/ruang-kendali-pendiri"
                   className="text-[#141888] hover:underline flex items-center gap-1.5 font-bold"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" /> Dasbor Pendiri (Admin)

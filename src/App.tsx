@@ -12,7 +12,17 @@ import {
   Link,
   useNavigate,
 } from 'react-router-dom';
-import { CheckCircle2, ShieldCheck, Cloud, Database } from 'lucide-react';
+import {
+  CheckCircle2,
+  ShieldCheck,
+  Cloud,
+  Database,
+  Crown,
+  ExternalLink,
+  Lock,
+  Mail,
+  Send,
+} from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import {
   PillarKey,
@@ -101,6 +111,7 @@ import { KapsulWaktuView } from './components/KapsulWaktuView';
 import { GoldenDawnView } from './components/GoldenDawnView';
 import { DonaturAbadiView } from './components/DonaturAbadiView';
 import { FounderAdminView } from './components/FounderAdminView';
+import { MemberActivationView } from './components/MemberActivationView';
 import { BlogReaderModal, InteractiveFooterModal } from './components/Modals';
 import { Footer } from './components/Footer';
 
@@ -150,8 +161,9 @@ function getTodayIndonesian(): string {
 
 function AdminRouteGate({
   onSwitchToPublic,
+  syncStatus,
   ...adminProps
-}: React.ComponentProps<typeof FounderAdminView>) {
+}: React.ComponentProps<typeof FounderAdminView> & { syncStatus: string }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem('tbi_admin_auth') === 'true';
@@ -252,20 +264,38 @@ function AdminRouteGate({
   }
 
   return (
-    <FounderAdminView {...adminProps} onSwitchToPublic={onSwitchToPublic} />
+    <>
+      {/* Cloud Sync Status Bar (Only visible after Founder authentication) */}
+      <div className="bg-[#0B0F4C] text-indigo-100 px-4 py-1.5 text-[11px] font-medium flex items-center justify-between border-b border-indigo-900/50">
+        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Cloud className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+            <span>
+              Database Cloud:{' '}
+              <strong className="text-white">{syncStatus}</strong>
+            </span>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 text-indigo-300">
+            <Database className="w-3 h-3 text-amber-400" />
+            <span>Tabel: sanctum_store (jsonb)</span>
+          </div>
+        </div>
+      </div>
+      <FounderAdminView {...adminProps} onSwitchToPublic={onSwitchToPublic} />
+    </>
   );
 }
 
-function MemberRouteGate({ children }: { children: React.ReactNode }) {
+function BlurredSanctumGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const telegramLink =
+    import.meta.env.VITE_TELEGRAM_LINK || 'https://t.me/';
 
   useEffect(() => {
     if (!supabase) {
@@ -290,234 +320,171 @@ function MemberRouteGate({ children }: { children: React.ReactNode }) {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    setSubmitting(false);
-    if (error) {
+    if (!supabase) {
       setErrorMsg(
-        error.message ||
-          'Gagal masuk. Periksa kembali email dan kata sandi Anda.'
+        'Autentikasi Supabase belum dikonfigurasi pada environment aplikasi.'
       );
-    } else {
-      setSuccessMsg('Berhasil masuk ke Ruang Member TBI.');
-    }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!supabase) return;
-    if (password.length < 6) {
-      setErrorMsg('Kata sandi minimal harus 6 karakter.');
       return;
     }
     setSubmitting(true);
     setErrorMsg(null);
-    setSuccessMsg(null);
-    const { error } = await supabase.auth.signUp({
-      email,
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
       password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-      },
     });
     setSubmitting(false);
     if (error) {
       setErrorMsg(
-        error.message || 'Gagal mendaftar. Email mungkin sudah terdaftar.'
+        error.message === 'Invalid login credentials'
+          ? 'Email atau kata sandi salah. Pastikan Anda telah mengaktifkan akun melalui tautan undangan Gmail.'
+          : error.message ||
+              'Gagal masuk. Periksa kembali email dan kata sandi Anda.'
       );
-    } else {
-      setSuccessMsg(
-        'Pendaftaran berhasil! Silakan periksa email Anda untuk konfirmasi atau masuk sekarang.'
-      );
-      setAuthTab('login');
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen esoteric-white-bg flex items-center justify-center p-4">
-        <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-4 border-[#141888] border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs font-serif text-slate-600 tracking-wider">
-            Memverifikasi Otoritas Anggota Sanctum...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!supabase || session) {
+  if (session) {
     return <>{children}</>;
   }
 
   return (
-    <div className="min-h-[85vh] esoteric-white-bg flex flex-col items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200/95 shadow-[0_24px_60px_rgba(11,15,76,0.18)] p-8 space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#141888] text-white flex items-center justify-center font-bold text-lg shadow-md">
-            TBI
+    <div className="relative min-h-screen flex flex-col">
+      {/* Blurred full-page background */}
+      <div
+        style={{ filter: 'blur(10px)' }}
+        className="pointer-events-none select-none min-h-screen flex flex-col"
+        aria-hidden="true"
+      >
+        {children}
+      </div>
+
+      {/* Exclusive Sanctum Gate Modal Overlay */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sanctumGateTitle"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0F4C]/35 backdrop-blur-xs overflow-y-auto"
+      >
+        <div className="max-w-md w-full bg-white rounded-3xl border border-amber-300/70 shadow-[0_28px_70px_rgba(11,15,76,0.34)] overflow-hidden my-auto">
+          {/* Luxury Header */}
+          <div className="bg-gradient-to-br from-[#0B0F4C] via-[#141888] to-[#5B21B6] px-6 py-7 text-center text-white">
+            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white/10 border border-amber-300/50 flex items-center justify-center shadow-lg">
+              <Crown className="w-7 h-7 text-amber-300" />
+            </div>
+            <span className="text-[10px] font-serif uppercase tracking-[0.22em] text-amber-300 font-bold block mb-1.5">
+              Gerbang Anggota Terundang
+            </span>
+            <h1
+              id="sanctumGateTitle"
+              className="font-serif font-bold text-xl sm:text-2xl text-white leading-snug"
+            >
+              Ruang Eksklusif The Brothers Influence
+            </h1>
+            <p className="text-xs sm:text-sm text-indigo-100 mt-2 leading-relaxed">
+              Akses penuh ke perpustakaan, kajian esoteris, dan seluruh arsip
+              digital hanya tersedia bagi anggota terundang.
+            </p>
           </div>
-          <h1 className="font-serif font-bold text-2xl text-slate-950">
-            Portal Anggota Sanctum
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Akses eksklusif ruang literasi dan kesadaran The Brothers Influence.
-          </p>
-        </div>
 
-        <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab('login');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
-              authTab === 'login'
-                ? 'bg-white text-[#141888] shadow-sm'
-                : 'text-slate-600 hover:text-slate-950'
-            }`}
-          >
-            Masuk Anggota
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab('register');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
-              authTab === 'register'
-                ? 'bg-white text-[#141888] shadow-sm'
-                : 'text-slate-600 hover:text-slate-950'
-            }`}
-          >
-            Daftar Baru
-          </button>
-        </div>
+          <div className="p-6 sm:p-7 space-y-5">
+            {loading ? (
+              <div className="py-6 text-center space-y-2.5">
+                <div className="w-8 h-8 border-3 border-[#141888] border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p className="text-xs font-serif text-slate-600 tracking-wide">
+                  Memeriksa sesi keanggotaan Sanctum...
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Primary CTA: Official Telegram Group */}
+                <a
+                  href={telegramLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-bold text-xs sm:text-sm shadow-[0_10px_24px_rgba(20,24,136,0.28)] hover:opacity-95 transition-opacity flex items-center justify-center gap-2.5"
+                >
+                  <Send className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span>Gabung Grup Telegram Resmi</span>
+                  <ExternalLink className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                </a>
 
-        {errorMsg && (
-          <p className="text-xs text-rose-600 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
-            {errorMsg}
-          </p>
-        )}
+                <div className="relative flex items-center py-1">
+                  <div className="flex-grow border-t border-slate-200"></div>
+                  <span className="shrink mx-3 text-[11px] font-serif uppercase tracking-wider text-slate-500">
+                    Masuk Anggota (Login)
+                  </span>
+                  <div className="flex-grow border-t border-slate-200"></div>
+                </div>
 
-        {successMsg && (
-          <p className="text-xs text-emerald-700 font-medium bg-emerald-50 p-3 rounded-xl border border-emerald-200">
-            {successMsg}
-          </p>
-        )}
+                {errorMsg && (
+                  <p className="text-xs text-rose-600 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
+                    {errorMsg}
+                  </p>
+                )}
 
-        {authTab === 'login' ? (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
-                Alamat Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="anggota@thebrothersinfluence.org"
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
-                required
-              />
-            </div>
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="memberLoginEmail"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5"
+                    >
+                      Alamat Email (Gmail)
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                      <input
+                        id="memberLoginEmail"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="nama@gmail.com"
+                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
-                Kata Sandi
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan kata sandi..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
-                required
-              />
-            </div>
+                  <div>
+                    <label
+                      htmlFor="memberLoginPassword"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5"
+                    >
+                      Kata Sandi
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                      <input
+                        id="memberLoginPassword"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Masukkan kata sandi Anda..."
+                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
-            >
-              {submitting ? 'Memproses...' : 'Masuk ke Ruang Member'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
-                Nama Lengkap
-              </label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Nama Lengkap Anda..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
-                required
-              />
-            </div>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3 rounded-xl bg-amber-300 hover:brightness-105 text-slate-950 font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer disabled:opacity-50"
+                  >
+                    {submitting ? 'Memverifikasi...' : 'Masuk Anggota'}
+                  </button>
+                </form>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
-                Alamat Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="anggota@thebrothersinfluence.org"
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
-                Kata Sandi (Minimal 6 Karakter)
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Buat kata sandi..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
-                required
-                minLength={6}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
-            >
-              {submitting ? 'Mendaftarkan...' : 'Daftar Anggota Baru'}
-            </button>
-          </form>
-        )}
-
-        <div className="pt-4 border-t border-slate-100 text-center">
-          <Link
-            to="/"
-            className="text-xs font-semibold text-[#141888] hover:underline"
-          >
-            ← Kembali ke Beranda Publik TBI
-          </Link>
+                <p className="text-[11px] text-center text-slate-500 leading-relaxed pt-1">
+                  Belum memiliki akun? Bergabunglah melalui{' '}
+                  <span className="font-semibold text-[#141888]">
+                    Grup Telegram Resmi
+                  </span>{' '}
+                  di atas untuk menerima tautan undangan aktivasi ke Gmail
+                  Anda.
+                </p>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -885,7 +852,7 @@ export default function App() {
 
   const openFounderDashboard = (tab: FounderAdminTab = 'keterhubungan') => {
     setActiveAdminTab(tab);
-    navigate('/admin');
+    navigate('/ruang-kendali-pendiri');
     window.scrollTo(0, 0);
   };
 
@@ -999,14 +966,14 @@ export default function App() {
   const handleQuickEditSection = (key: PillarKey) => {
     setSelectedPillar(key);
     setActiveAdminTab('beranda');
-    navigate('/admin');
+    navigate('/ruang-kendali-pendiri');
     window.scrollTo(0, 0);
   };
 
   const handleOpenBlogPublisher = () => {
     setEditingBlogId(null);
     setActiveAdminTab('beranda');
-    navigate('/admin');
+    navigate('/ruang-kendali-pendiri');
     setTimeout(() => {
       const form = document.getElementById('blogPublishForm');
       if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1081,7 +1048,7 @@ export default function App() {
   const handleStartEditBlog = (blogId: number) => {
     setEditingBlogId(blogId);
     setActiveAdminTab('beranda');
-    navigate('/admin');
+    navigate('/ruang-kendali-pendiri');
     setTimeout(() => {
       const form = document.getElementById('blogPublishForm');
       if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1506,64 +1473,60 @@ export default function App() {
       ? onlineBlogs.find((b) => b.id === readingBlogId) || null
       : null;
 
+  const renderFooter = () => (
+    <Footer
+      onOpenBlogPublisher={handleOpenBlogPublisher}
+      onOpenActionModal={(action) => setActiveActionModal(action)}
+      onOpenLegalPolicy={(policy) => setActiveLegalPolicy(policy)}
+      activeLanguage={activeLanguage}
+      onChangeLanguage={handleChangeLanguage}
+    />
+  );
+
   return (
     <div
       id="top"
       className="esoteric-white-bg min-h-screen flex flex-col selection:bg-[#141888] selection:text-white"
     >
-      <Header activeLanguage={activeLanguage} />
-
-      {/* Cloud Sync Status Bar */}
-      <div className="bg-[#0B0F4C] text-indigo-100 px-4 py-1.5 text-[11px] font-medium flex items-center justify-between border-b border-indigo-900/50">
-        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Cloud className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-            <span>
-              Database Cloud:{' '}
-              <strong className="text-white">{syncStatus}</strong>
-            </span>
-          </div>
-          <div className="hidden sm:flex items-center gap-2 text-indigo-300">
-            <Database className="w-3 h-3 text-amber-400" />
-            <span>Tabel: sanctum_store (jsonb)</span>
-          </div>
-        </div>
-      </div>
-
       <Routes>
-        {/* / (Beranda Publik) */}
+        {/* / (Beranda Publik - protected by BlurredSanctumGate) */}
         <Route
           path="/"
           element={
-            <PublicSanctumView
-              sectionData={sectionData}
-              onlineBlogs={onlineBlogs}
-              libraryBooks={libraryBooks}
-              onQuickEditSection={handleQuickEditSection}
-              onOpenBlogPublisher={handleOpenBlogPublisher}
-              onReadBlog={(id) => setReadingBlogId(id)}
-              onToggleReadBlog={(id, forceRead) =>
-                handleToggleReadBlog(id, forceRead)
-              }
-              onMarkAllBlogsRead={handleMarkAllBlogsRead}
-              onAppendNextPage={handleAppendNextPage}
-              onRemoveNextPage={handleRemoveNextPage}
-              onEditBlog={handleStartEditBlog}
-              onDeleteBlog={handleDeleteBlog}
-              onOpenActionModal={(action) => setActiveActionModal(action)}
-              onSwitchToAdmin={() => openFounderDashboard('beranda')}
-              onNavigatePublicTarget={handleNavigatePublicTarget}
-              fontScale={appearance.fontScale}
-              onChangeFontScale={handleChangeBetaFontScale}
-            />
+            <BlurredSanctumGate>
+              <Header activeLanguage={activeLanguage} />
+              <PublicSanctumView
+                sectionData={sectionData}
+                onlineBlogs={onlineBlogs}
+                libraryBooks={libraryBooks}
+                onQuickEditSection={handleQuickEditSection}
+                onOpenBlogPublisher={handleOpenBlogPublisher}
+                onReadBlog={(id) => setReadingBlogId(id)}
+                onToggleReadBlog={(id, forceRead) =>
+                  handleToggleReadBlog(id, forceRead)
+                }
+                onMarkAllBlogsRead={handleMarkAllBlogsRead}
+                onAppendNextPage={handleAppendNextPage}
+                onRemoveNextPage={handleRemoveNextPage}
+                onEditBlog={handleStartEditBlog}
+                onDeleteBlog={handleDeleteBlog}
+                onOpenActionModal={(action) => setActiveActionModal(action)}
+                onSwitchToAdmin={() => openFounderDashboard('beranda')}
+                onNavigatePublicTarget={handleNavigatePublicTarget}
+                fontScale={appearance.fontScale}
+                onChangeFontScale={handleChangeBetaFontScale}
+              />
+              {renderFooter()}
+            </BlurredSanctumGate>
           }
         />
 
-        {/* /member/* protected routes */}
+        {/* /member/* protected by BlurredSanctumGate */}
         <Route
           path="/member/*"
           element={
-            <MemberRouteGate>
+            <BlurredSanctumGate>
+              <Header activeLanguage={activeLanguage} />
               <Routes>
                 <Route
                   path="/"
@@ -1652,86 +1615,91 @@ export default function App() {
                   }
                 />
               </Routes>
-            </MemberRouteGate>
+              {renderFooter()}
+            </BlurredSanctumGate>
           }
         />
 
-        {/* /admin route with auth gate */}
+        {/* /aktivasi-member route for Gmail invite completion */}
+        <Route path="/aktivasi-member" element={<MemberActivationView />} />
+
+        {/* Secret founder route /ruang-kendali-pendiri with auth gate */}
         <Route
-          path="/admin"
+          path="/ruang-kendali-pendiri"
           element={
-            <AdminRouteGate
-              activeTab={activeAdminTab}
-              onSelectTab={setActiveAdminTab}
-              sectionData={sectionData}
-              selectedPillar={selectedPillar}
-              onSelectPillar={setSelectedPillar}
-              onSaveSection={handleSaveSection}
-              onlineBlogs={onlineBlogs}
-              editingBlogId={editingBlogId}
-              onCancelEditBlog={() => setEditingBlogId(null)}
-              onPublishOrUpdateBlog={handlePublishOrUpdateBlog}
-              onAppendNextPage={handleAppendNextPage}
-              onRemoveNextPage={handleRemoveNextPage}
-              onStartEditBlog={handleStartEditBlog}
-              onDeleteBlog={handleDeleteBlog}
-              libraryBooks={libraryBooks}
-              onUpsertLibraryBook={handleUpsertLibraryBook}
-              onDeleteLibraryBook={handleDeleteLibraryBook}
-              codexVolumes={codexVolumes}
-              codexBlogs={codexBlogs}
-              onUpdateCodexVolume={handleUpdateCodexVolume}
-              onUpsertCodexBlog={handleUpsertCodexBlog}
-              onDeleteCodexBlog={handleDeleteCodexBlog}
-              kapsulFeatures={kapsulFeatures}
-              galeriArtworks={galeriArtworks}
-              sephirotBlogs={sephirotBlogs}
-              onUpsertKapsulFeature={handleUpsertKapsulFeature}
-              onDeleteKapsulFeature={handleDeleteKapsulFeature}
-              onUpsertGaleriArtwork={handleUpsertGaleriArtwork}
-              onDeleteGaleriArtwork={handleDeleteGaleriArtwork}
-              onUpsertSephirotBlog={handleUpsertSephirotBlog}
-              onDeleteSephirotBlog={handleDeleteSephirotBlog}
-              goldenDawnItems={goldenDawnItems}
-              videoRegistry={videoRegistry}
-              energiEmasPillars={energiEmasPillars}
-              onUpsertGoldenDawnItem={handleUpsertGoldenDawnItem}
-              onDeleteGoldenDawnItem={handleDeleteGoldenDawnItem}
-              onUpsertVideoItem={handleUpsertVideoItem}
-              onDeleteVideoEpisode={handleDeleteVideoEpisode}
-              onUpsertEnergiEmasPillar={handleUpsertEnergiEmasPillar}
-              onDeleteEnergiEmasPillar={handleDeleteEnergiEmasPillar}
-              endowmentDonors={endowmentDonors}
-              manuscriptDonors={manuscriptDonors}
-              closingTribute={closingTribute}
-              onUpsertEndowmentDonor={handleUpsertEndowmentDonor}
-              onDeleteEndowmentDonor={handleDeleteEndowmentDonor}
-              onUpsertManuscriptDonor={handleUpsertManuscriptDonor}
-              onDeleteManuscriptDonor={handleDeleteManuscriptDonor}
-              onUpdateClosingTribute={handleUpdateClosingTribute}
-              appearance={appearance}
-              onChangeAppearance={handleChangeAppearance}
-              onNavigatePublicTarget={handleNavigatePublicTarget}
-              onResetDefaults={handleResetDefaults}
-              onSwitchToPublic={() => {
-                navigate('/');
-                window.scrollTo(0, 0);
-              }}
-            />
+            <>
+              <Header activeLanguage={activeLanguage} />
+              <AdminRouteGate
+                syncStatus={syncStatus}
+                activeTab={activeAdminTab}
+                onSelectTab={setActiveAdminTab}
+                sectionData={sectionData}
+                selectedPillar={selectedPillar}
+                onSelectPillar={setSelectedPillar}
+                onSaveSection={handleSaveSection}
+                onlineBlogs={onlineBlogs}
+                editingBlogId={editingBlogId}
+                onCancelEditBlog={() => setEditingBlogId(null)}
+                onPublishOrUpdateBlog={handlePublishOrUpdateBlog}
+                onAppendNextPage={handleAppendNextPage}
+                onRemoveNextPage={handleRemoveNextPage}
+                onStartEditBlog={handleStartEditBlog}
+                onDeleteBlog={handleDeleteBlog}
+                libraryBooks={libraryBooks}
+                onUpsertLibraryBook={handleUpsertLibraryBook}
+                onDeleteLibraryBook={handleDeleteLibraryBook}
+                codexVolumes={codexVolumes}
+                codexBlogs={codexBlogs}
+                onUpdateCodexVolume={handleUpdateCodexVolume}
+                onUpsertCodexBlog={handleUpsertCodexBlog}
+                onDeleteCodexBlog={handleDeleteCodexBlog}
+                kapsulFeatures={kapsulFeatures}
+                galeriArtworks={galeriArtworks}
+                sephirotBlogs={sephirotBlogs}
+                onUpsertKapsulFeature={handleUpsertKapsulFeature}
+                onDeleteKapsulFeature={handleDeleteKapsulFeature}
+                onUpsertGaleriArtwork={handleUpsertGaleriArtwork}
+                onDeleteGaleriArtwork={handleDeleteGaleriArtwork}
+                onUpsertSephirotBlog={handleUpsertSephirotBlog}
+                onDeleteSephirotBlog={handleDeleteSephirotBlog}
+                goldenDawnItems={goldenDawnItems}
+                videoRegistry={videoRegistry}
+                energiEmasPillars={energiEmasPillars}
+                onUpsertGoldenDawnItem={handleUpsertGoldenDawnItem}
+                onDeleteGoldenDawnItem={handleDeleteGoldenDawnItem}
+                onUpsertVideoItem={handleUpsertVideoItem}
+                onDeleteVideoEpisode={handleDeleteVideoEpisode}
+                onUpsertEnergiEmasPillar={handleUpsertEnergiEmasPillar}
+                onDeleteEnergiEmasPillar={handleDeleteEnergiEmasPillar}
+                endowmentDonors={endowmentDonors}
+                manuscriptDonors={manuscriptDonors}
+                closingTribute={closingTribute}
+                onUpsertEndowmentDonor={handleUpsertEndowmentDonor}
+                onDeleteEndowmentDonor={handleDeleteEndowmentDonor}
+                onUpsertManuscriptDonor={handleUpsertManuscriptDonor}
+                onDeleteManuscriptDonor={handleDeleteManuscriptDonor}
+                onUpdateClosingTribute={handleUpdateClosingTribute}
+                appearance={appearance}
+                onChangeAppearance={handleChangeAppearance}
+                onNavigatePublicTarget={handleNavigatePublicTarget}
+                onResetDefaults={handleResetDefaults}
+                onSwitchToPublic={() => {
+                  navigate('/');
+                  window.scrollTo(0, 0);
+                }}
+              />
+              {renderFooter()}
+            </>
           }
         />
+
+        {/* Redirect /admin to / to obscure admin route */}
+        <Route path="/admin" element={<Navigate to="/" replace />} />
+        <Route path="/admin/*" element={<Navigate to="/" replace />} />
 
         {/* Fallback unknown route */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-
-      <Footer
-        onOpenBlogPublisher={handleOpenBlogPublisher}
-        onOpenActionModal={(action) => setActiveActionModal(action)}
-        onOpenLegalPolicy={(policy) => setActiveLegalPolicy(policy)}
-        activeLanguage={activeLanguage}
-        onChangeLanguage={handleChangeLanguage}
-      />
 
       <BlogReaderModal
         blog={readingBlog}

@@ -25,6 +25,7 @@ import {
   Library,
   Palette,
   FolderKanban,
+  Mail,
 } from 'lucide-react';
 import {
   PillarKey,
@@ -75,6 +76,7 @@ import { FounderGoldenDawnPanel } from './founder/FounderGoldenDawnPanel';
 import { FounderDonaturPanel } from './founder/FounderDonaturPanel';
 import { FounderAppearancePanel } from './founder/FounderAppearancePanel';
 import { FounderContentManagerPanel } from './founder/FounderContentManagerPanel';
+import { FounderMemberInvitePanel } from './founder/FounderMemberInvitePanel';
 
 interface FounderAdminViewProps {
   activeTab: FounderAdminTab;
@@ -728,6 +730,11 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                 label: 'Donatur Abadi',
                 icon: Crown,
               },
+              {
+                id: 'member-invite' as FounderAdminTab,
+                label: 'Undangan & Direktori Member',
+                icon: Mail,
+              },
             ]
           ).map((tabItem) => {
             const Icon = tabItem.icon;
@@ -756,6 +763,8 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
           })}
         </div>
       </div>
+
+      {activeTab === 'member-invite' && <FounderMemberInvitePanel />}
 
       {(activeTab === 'warna' || activeTab === 'huruf') && (
         <FounderAppearancePanel
