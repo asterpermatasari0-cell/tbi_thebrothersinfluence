@@ -1,0 +1,6 @@
+{
+  "name": "The Brothers Influence (TBI) — Perpustakaan & Sanctum Kesadaran",
+  "description": "Perpustakaan dan Sanctum Kesadaran modern yang menyatukan keanggunan literatur klasik, publikasi jurnal daring, dan kurikulum kesadaran batin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
