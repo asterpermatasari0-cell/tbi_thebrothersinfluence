@@ -1,4 +1,10 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useState, useRef, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Compass,
   ChevronDown,
@@ -7,10 +13,8 @@ import {
   Eye,
   Flame,
   Library,
-  ShieldCheck,
   Menu,
   X,
-  Sliders,
   Orbit,
   ScrollText,
   Sparkles,
@@ -26,54 +30,20 @@ import {
 } from 'lucide-react';
 import {
   SiteLanguage,
-  MainViewMode,
-  OrbitCodexSectionId,
-  OrbitCodexPageMode,
-  KapsulWaktuSubmenuId,
-  GoldenDawnSubmenuId,
-  DonaturAbadiSubmenuId,
   ORBIT_CODEX_SUBMENU,
   KAPSUL_WAKTU_SUBMENU,
   GOLDEN_DAWN_SUBMENU,
   DONATUR_ABADI_SUBMENU,
-  OnlineBlog,
 } from '../utils/sanctumLogic';
 
 interface HeaderProps {
-  activeView: MainViewMode;
-  activeCodexPage: OrbitCodexPageMode;
-  activeKapsulSubmenu: KapsulWaktuSubmenuId;
-  activeGoldenDawnSubmenu: GoldenDawnSubmenuId;
-  activeDonaturAbadiSubmenu: DonaturAbadiSubmenuId;
-  onlineBlogs: OnlineBlog[];
-  onSwitchView: (view: MainViewMode) => void;
-  onNavigateSection: (sectionId: string) => void;
-  onReadBlog: (blogId: number) => void;
-  onNavigateCodex: (sectionId: OrbitCodexSectionId) => void;
-  onOpenCodexFront: () => void;
-  onNavigateKapsulWaktu: (submenuId: KapsulWaktuSubmenuId) => void;
-  onNavigateGoldenDawn: (submenuId: GoldenDawnSubmenuId) => void;
-  onNavigateDonaturAbadi: (submenuId: DonaturAbadiSubmenuId) => void;
   activeLanguage: SiteLanguage;
 }
 
-export const Header: React.FC<HeaderProps> = ({
-  activeView,
-  activeCodexPage,
-  activeKapsulSubmenu,
-  activeGoldenDawnSubmenu,
-  activeDonaturAbadiSubmenu,
-  onlineBlogs,
-  onSwitchView,
-  onNavigateSection,
-  onReadBlog,
-  onNavigateCodex,
-  onOpenCodexFront,
-  onNavigateKapsulWaktu,
-  onNavigateGoldenDawn,
-  onNavigateDonaturAbadi,
-  activeLanguage,
-}) => {
+export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [berandaDropdownOpen, setBerandaDropdownOpen] = useState(false);
   const [codexDropdownOpen, setCodexDropdownOpen] = useState(false);
   const [kapsulDropdownOpen, setKapsulDropdownOpen] = useState(false);
@@ -154,65 +124,36 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, []);
 
-  const handleBerandaNavClick = (e: React.MouseEvent, sectionId: string) => {
+  const handleBerandaClick = (e: React.MouseEvent, sectionId: string) => {
     e.preventDefault();
     setBerandaDropdownOpen(false);
     setMobileMenuOpen(false);
-    onNavigateSection(sectionId);
+    if (location.pathname !== '/') {
+      navigate('/');
+      setTimeout(() => {
+        const el = document.getElementById(sectionId);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+    } else {
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
-  const handleCodexNavClick = (
-    e: React.MouseEvent,
-    sectionId: OrbitCodexSectionId
-  ) => {
-    e.preventDefault();
-    setCodexDropdownOpen(false);
-    setMobileMenuOpen(false);
-    onNavigateCodex(sectionId);
-  };
-
-  const handleKapsulNavClick = (
-    e: React.MouseEvent,
-    submenuId: KapsulWaktuSubmenuId
-  ) => {
-    e.preventDefault();
-    setKapsulDropdownOpen(false);
-    setMobileMenuOpen(false);
-    onNavigateKapsulWaktu(submenuId);
-  };
-
-  const handleGoldenDawnNavClick = (
-    e: React.MouseEvent,
-    submenuId: GoldenDawnSubmenuId
-  ) => {
-    e.preventDefault();
-    setGoldenDawnDropdownOpen(false);
-    setMobileMenuOpen(false);
-    onNavigateGoldenDawn(submenuId);
-  };
-
-  const handleDonaturNavClick = (
-    e: React.MouseEvent,
-    submenuId: DonaturAbadiSubmenuId
-  ) => {
-    e.preventDefault();
-    setDonaturDropdownOpen(false);
-    setMobileMenuOpen(false);
-    onNavigateDonaturAbadi(submenuId);
-  };
+  const isPublicActive = location.pathname === '/';
+  const isCodexActive = location.pathname.startsWith('/member/orbit-codex');
+  const isKapsulActive = location.pathname.startsWith('/member/kapsul-waktu');
+  const isGoldenDawnActive = location.pathname.startsWith('/member/golden-dawn');
+  const isDonaturActive = location.pathname.startsWith('/member/donatur-abadi');
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-2 sm:gap-3 xl:gap-4 h-16 sm:h-20">
           {/* Zone 1: Horizontal TBI Brand Logo */}
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              onSwitchView('public');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+          <Link
+            to="/"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2 sm:gap-2.5 group focus:outline-none min-w-0 shrink sm:shrink-0"
           >
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[6px] bg-[#141888] flex items-center justify-center shadow-[0_6px_18px_rgba(20,24,136,0.24)] group-hover:bg-[#0B0F4C] transition-colors shrink-0">
@@ -223,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="font-sans font-extrabold text-[13px] sm:text-base xl:text-[17px] tracking-tight text-slate-950 truncate sm:whitespace-nowrap group-hover:text-[#141888] transition-colors">
               The Brothers Influence
             </span>
-          </a>
+          </Link>
 
           {/* Zone 2: Desktop Navigation with Beranda & Orbit Codex Dropdowns */}
           <nav
@@ -234,18 +175,20 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               ref={berandaRef}
               className="relative"
-              onMouseEnter={() => handleMouseEnterDropdown('beranda', berandaDropdownOpen)}
+              onMouseEnter={() =>
+                handleMouseEnterDropdown('beranda', berandaDropdownOpen)
+              }
               onMouseLeave={() => setBerandaDropdownOpen(false)}
             >
               <button
                 type="button"
                 aria-expanded={berandaDropdownOpen}
                 onClick={() => {
-                  onSwitchView('public');
+                  navigate('/');
                   handleTriggerToggle('beranda', berandaDropdownOpen);
                 }}
                 className={`py-2 text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'public'
+                  isPublicActive
                     ? 'text-[#141888]'
                     : 'text-[#0B0F4C] hover:text-[#141888]'
                 }`}
@@ -275,11 +218,10 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>{activeLanguage.code}</span>
                   </div>
 
-                  {/* 1. Profil Perpustakaan */}
                   <a
                     href="#profil-perpustakaan"
                     onClick={(e) =>
-                      handleBerandaNavClick(e, 'profil-perpustakaan')
+                      handleBerandaClick(e, 'profil-perpustakaan')
                     }
                     className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition group"
                   >
@@ -296,10 +238,9 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                   </a>
 
-                  {/* 2. Program Online */}
                   <a
                     href="#program-online"
-                    onClick={(e) => handleBerandaNavClick(e, 'program-online')}
+                    onClick={(e) => handleBerandaClick(e, 'program-online')}
                     className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition group"
                   >
                     <div className="p-2 rounded-lg bg-[#141888]/10 text-[#141888] group-hover:bg-[#141888] group-hover:text-white transition shrink-0">
@@ -315,12 +256,9 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                   </a>
 
-                  {/* 3. Program Kesadaran */}
                   <a
                     href="#program-kesadaran"
-                    onClick={(e) =>
-                      handleBerandaNavClick(e, 'program-kesadaran')
-                    }
+                    onClick={(e) => handleBerandaClick(e, 'program-kesadaran')}
                     className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition group"
                   >
                     <div className="p-2 rounded-lg bg-purple-100 text-[#5B21B6] group-hover:bg-[#5B21B6] group-hover:text-white transition shrink-0">
@@ -336,10 +274,9 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                   </a>
 
-                  {/* 4. Visi dan Misi */}
                   <a
                     href="#visi-misi"
-                    onClick={(e) => handleBerandaNavClick(e, 'visi-misi')}
+                    onClick={(e) => handleBerandaClick(e, 'visi-misi')}
                     className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition group"
                   >
                     <div className="p-2 rounded-lg bg-amber-50 text-[#C59B27] group-hover:bg-[#C59B27] group-hover:text-white transition shrink-0">
@@ -354,30 +291,6 @@ export const Header: React.FC<HeaderProps> = ({
                       </p>
                     </div>
                   </a>
-
-                  {/* 5. Dasbor Pendiri (Kontrol Admin Pribadi) */}
-                  <div className="mt-1.5 pt-2 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBerandaDropdownOpen(false);
-                        onSwitchView('admin');
-                      }}
-                      className="w-full flex items-start gap-3 p-2.5 rounded-xl bg-slate-50 hover:bg-[#141888] text-left transition group cursor-pointer"
-                    >
-                      <div className="p-2 rounded-lg bg-[#141888] text-amber-300 group-hover:bg-white group-hover:text-[#141888] transition shrink-0">
-                        <ShieldCheck className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-[#141888] group-hover:text-white">
-                          Dasbor Pendiri (Kontrol Admin)
-                        </p>
-                        <p className="text-[11px] text-slate-500 group-hover:text-slate-200">
-                          Semua operasi situs web dikelola secara pribadi di sini
-                        </p>
-                      </div>
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
@@ -386,18 +299,16 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               ref={codexRef}
               className="relative"
-              onMouseEnter={() => handleMouseEnterDropdown('codex', codexDropdownOpen)}
+              onMouseEnter={() =>
+                handleMouseEnterDropdown('codex', codexDropdownOpen)
+              }
               onMouseLeave={() => setCodexDropdownOpen(false)}
             >
-              <button
-                type="button"
-                aria-expanded={codexDropdownOpen}
-                onClick={() => {
-                  onOpenCodexFront();
-                  handleTriggerToggle('codex', codexDropdownOpen);
-                }}
+              <Link
+                to="/member/orbit-codex"
+                onClick={() => handleTriggerToggle('codex', codexDropdownOpen)}
                 className={`py-2 text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'codex'
+                  isCodexActive
                     ? 'text-[#5B21B6]'
                     : 'text-[#0B0F4C] hover:text-[#5B21B6]'
                 }`}
@@ -409,7 +320,7 @@ export const Header: React.FC<HeaderProps> = ({
                     codexDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
-              </button>
+              </Link>
 
               {/* Submenu Tarik-Turun Orbit Codex */}
               <div
@@ -433,8 +344,6 @@ export const Header: React.FC<HeaderProps> = ({
                     {ORBIT_CODEX_SUBMENU.map((item, idx) => {
                       const isBlogShelf = item.id === 'rak-blog-codex';
                       const isFrontSection = !item.isDedicatedPage;
-                      const isActiveCodexPage =
-                        activeView === 'codex' && activeCodexPage === item.id;
                       return (
                         <React.Fragment key={item.id}>
                           {idx === 4 && (
@@ -444,14 +353,12 @@ export const Header: React.FC<HeaderProps> = ({
                               </span>
                             </div>
                           )}
-                          <a
-                            href={`#${item.id}`}
-                            onClick={(e) => handleCodexNavClick(e, item.id)}
-                            className={`flex items-start gap-3 p-2 rounded-xl transition group ${
-                              isActiveCodexPage
-                                ? 'bg-[#141888]/8'
-                                : 'hover:bg-slate-50'
-                            }`}
+                          <Link
+                            to="/member/orbit-codex"
+                            onClick={() => {
+                              setCodexDropdownOpen(false);
+                            }}
+                            className="flex items-start gap-3 p-2 rounded-xl transition hover:bg-slate-50 group"
                           >
                             <div
                               className={`p-2 rounded-lg transition shrink-0 ${
@@ -485,7 +392,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 {item.subtitle}
                               </p>
                             </div>
-                          </a>
+                          </Link>
                         </React.Fragment>
                       );
                     })}
@@ -494,22 +401,20 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* 3. Di Sebelah Kanan Menu Tarik-Turun: Kapsul Waktu (Kunci Standardisasi) */}
+            {/* 3. Di Sebelah Kanan Menu Tarik-Turun: Kapsul Waktu */}
             <div
               ref={kapsulRef}
               className="relative"
-              onMouseEnter={() => handleMouseEnterDropdown('kapsul', kapsulDropdownOpen)}
+              onMouseEnter={() =>
+                handleMouseEnterDropdown('kapsul', kapsulDropdownOpen)
+              }
               onMouseLeave={() => setKapsulDropdownOpen(false)}
             >
-              <button
-                type="button"
-                aria-expanded={kapsulDropdownOpen}
-                onClick={() => {
-                  onSwitchView('kapsul-waktu');
-                  handleTriggerToggle('kapsul', kapsulDropdownOpen);
-                }}
+              <Link
+                to="/member/kapsul-waktu"
+                onClick={() => handleTriggerToggle('kapsul', kapsulDropdownOpen)}
                 className={`py-2 text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'kapsul-waktu'
+                  isKapsulActive
                     ? 'text-[#141888]'
                     : 'text-[#0B0F4C] hover:text-[#141888]'
                 }`}
@@ -521,9 +426,9 @@ export const Header: React.FC<HeaderProps> = ({
                     kapsulDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
-              </button>
+              </Link>
 
-              {/* Submenu Tarik-Turun Kapsul Waktu (Kunci Standardisasi) */}
+              {/* Submenu Kapsul Waktu */}
               <div
                 className={`absolute left-0 top-full pt-2 w-92 z-50 transition-all duration-150 ${
                   kapsulDropdownOpen
@@ -545,9 +450,6 @@ export const Header: React.FC<HeaderProps> = ({
                     {KAPSUL_WAKTU_SUBMENU.map((item, idx) => {
                       const isGaleri = item.id === 'galeri-seni';
                       const isSephirot = item.id === 'peta-sephirot';
-                      const isActiveKapsul =
-                        activeView === 'kapsul-waktu' &&
-                        activeKapsulSubmenu === item.id;
 
                       return (
                         <React.Fragment key={item.id}>
@@ -558,14 +460,10 @@ export const Header: React.FC<HeaderProps> = ({
                               </span>
                             </div>
                           )}
-                          <a
-                            href={`#${item.id}`}
-                            onClick={(e) => handleKapsulNavClick(e, item.id)}
-                            className={`flex items-start gap-3 p-2 rounded-xl transition group ${
-                              isActiveKapsul
-                                ? 'bg-[#141888]/8'
-                                : 'hover:bg-slate-50'
-                            }`}
+                          <Link
+                            to="/member/kapsul-waktu"
+                            onClick={() => setKapsulDropdownOpen(false)}
+                            className="flex items-start gap-3 p-2 rounded-xl transition hover:bg-slate-50 group"
                           >
                             <div
                               className={`p-2 rounded-lg transition shrink-0 ${
@@ -573,6 +471,8 @@ export const Header: React.FC<HeaderProps> = ({
                                   ? 'bg-amber-50 text-[#C59B27] group-hover:bg-[#141888] group-hover:text-white'
                                   : isSephirot
                                   ? 'bg-purple-100 text-[#5B21B6] group-hover:bg-[#5B21B6] group-hover:text-white'
+                                  : idx === 0
+                                  ? 'bg-[#141888]/10 text-[#141888] group-hover:bg-[#141888] group-hover:text-white'
                                   : 'bg-[#141888]/10 text-[#141888] group-hover:bg-[#141888] group-hover:text-white'
                               }`}
                             >
@@ -599,7 +499,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 {item.subtitle}
                               </p>
                             </div>
-                          </a>
+                          </Link>
                         </React.Fragment>
                       );
                     })}
@@ -608,7 +508,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* 4. Menu Tarik-Turun: Golden Dawn (Setiap opsi submenu memiliki halaman webnya sendiri) */}
+            {/* 4. Menu Tarik-Turun: Golden Dawn */}
             <div
               ref={goldenDawnRef}
               className="relative"
@@ -617,18 +517,13 @@ export const Header: React.FC<HeaderProps> = ({
               }
               onMouseLeave={() => setGoldenDawnDropdownOpen(false)}
             >
-              <button
-                type="button"
-                aria-expanded={goldenDawnDropdownOpen}
-                aria-haspopup="true"
-                onClick={() => {
-                  handleTriggerToggle('golden-dawn', goldenDawnDropdownOpen);
-                  if (activeView !== 'golden-dawn') {
-                    onNavigateGoldenDawn('apa-itu-golden-dawn');
-                  }
-                }}
+              <Link
+                to="/member/golden-dawn"
+                onClick={() =>
+                  handleTriggerToggle('golden-dawn', goldenDawnDropdownOpen)
+                }
                 className={`py-2 text-sm font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'golden-dawn'
+                  isGoldenDawnActive
                     ? 'text-[#141888] font-bold'
                     : 'text-slate-700 hover:text-[#141888]'
                 }`}
@@ -640,11 +535,9 @@ export const Header: React.FC<HeaderProps> = ({
                     goldenDawnDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
-              </button>
+              </Link>
 
               <div
-                role="menu"
-                aria-label="Submenu Golden Dawn"
                 className={`absolute left-0 top-full pt-2 w-[430px] max-w-[calc(100vw-2rem)] transition-all duration-200 origin-top-left ${
                   goldenDawnDropdownOpen
                     ? 'opacity-100 scale-100 pointer-events-auto'
@@ -661,23 +554,17 @@ export const Header: React.FC<HeaderProps> = ({
                         Materi Konsep Blog · Halaman Web Terpisah
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGoldenDawnDropdownOpen(false);
-                        onNavigateGoldenDawn('apa-itu-golden-dawn');
-                      }}
+                    <Link
+                      to="/member/golden-dawn"
+                      onClick={() => setGoldenDawnDropdownOpen(false)}
                       className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                     >
                       Buka Beranda Golden Dawn
-                    </button>
+                    </Link>
                   </div>
 
                   <div className="p-3 space-y-1 max-h-[75vh] overflow-y-auto">
                     {GOLDEN_DAWN_SUBMENU.map((item, idx) => {
-                      const isCurrentGoldenDawn =
-                        activeView === 'golden-dawn' &&
-                        activeGoldenDawnSubmenu === item.id;
                       const IconComponent =
                         item.id === 'apa-itu-golden-dawn'
                           ? BookOpen
@@ -699,15 +586,10 @@ export const Header: React.FC<HeaderProps> = ({
                               </span>
                             </div>
                           )}
-                          <a
-                            href={`#${item.id}`}
-                            role="menuitem"
-                            onClick={(e) => handleGoldenDawnNavClick(e, item.id)}
-                            className={`flex items-start gap-3.5 p-2.5 rounded-xl transition-colors group ${
-                              isCurrentGoldenDawn
-                                ? 'bg-amber-50/90 border border-amber-300/80'
-                                : 'hover:bg-slate-50'
-                            }`}
+                          <Link
+                            to="/member/golden-dawn"
+                            onClick={() => setGoldenDawnDropdownOpen(false)}
+                            className="flex items-start gap-3.5 p-2.5 rounded-xl transition-colors hover:bg-slate-50 group"
                           >
                             <div className="w-8 h-8 rounded-lg bg-[#141888]/10 text-[#141888] flex items-center justify-center shrink-0 group-hover:bg-[#141888] group-hover:text-white transition-colors mt-0.5">
                               <IconComponent className="w-4 h-4" />
@@ -725,7 +607,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 {item.subtitle}
                               </p>
                             </div>
-                          </a>
+                          </Link>
                         </React.Fragment>
                       );
                     })}
@@ -734,25 +616,22 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* 5. Menu Tarik-Turun: Donatur Abadi (Eternal Donors) — di sisi kanan Golden Dawn */}
+            {/* 5. Menu Tarik-Turun: Donatur Abadi */}
             <div
               ref={donaturRef}
               className="relative"
-              onMouseEnter={() => handleMouseEnterDropdown('donatur', donaturDropdownOpen)}
+              onMouseEnter={() =>
+                handleMouseEnterDropdown('donatur', donaturDropdownOpen)
+              }
               onMouseLeave={() => setDonaturDropdownOpen(false)}
             >
-              <button
-                type="button"
-                aria-expanded={donaturDropdownOpen}
-                aria-haspopup="true"
-                onClick={() => {
-                  handleTriggerToggle('donatur', donaturDropdownOpen);
-                  if (activeView !== 'donatur-abadi') {
-                    onNavigateDonaturAbadi('profil-donatur');
-                  }
-                }}
+              <Link
+                to="/member/donatur-abadi"
+                onClick={() =>
+                  handleTriggerToggle('donatur', donaturDropdownOpen)
+                }
                 className={`py-2 text-sm font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'donatur-abadi'
+                  isDonaturActive
                     ? 'text-[#141888] font-bold'
                     : 'text-slate-700 hover:text-[#141888]'
                 }`}
@@ -764,11 +643,9 @@ export const Header: React.FC<HeaderProps> = ({
                     donaturDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
-              </button>
+              </Link>
 
               <div
-                role="menu"
-                aria-label="Submenu Donatur Abadi (Eternal Donors)"
                 className={`absolute right-0 top-full pt-2 w-[460px] max-w-[calc(100vw-2rem)] transition-all duration-200 origin-top-right ${
                   donaturDropdownOpen
                     ? 'opacity-100 scale-100 pointer-events-auto'
@@ -785,23 +662,17 @@ export const Header: React.FC<HeaderProps> = ({
                         Eternal Donors · Penjaga Gerbang Lentera Esoteris
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDonaturDropdownOpen(false);
-                        onNavigateDonaturAbadi('profil-donatur');
-                      }}
+                    <Link
+                      to="/member/donatur-abadi"
+                      onClick={() => setDonaturDropdownOpen(false)}
                       className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Buka Profil Donatur
-                    </button>
+                    </Link>
                   </div>
 
                   <div className="p-3 space-y-1 max-h-[75vh] overflow-y-auto">
                     {DONATUR_ABADI_SUBMENU.map((item) => {
-                      const isCurrentDonatur =
-                        activeView === 'donatur-abadi' &&
-                        activeDonaturAbadiSubmenu === item.id;
                       const IconComponent =
                         item.id === 'profil-donatur'
                           ? Award
@@ -810,16 +681,11 @@ export const Header: React.FC<HeaderProps> = ({
                           : Flame;
 
                       return (
-                        <a
+                        <Link
                           key={item.id}
-                          href={`#${item.id}`}
-                          role="menuitem"
-                          onClick={(e) => handleDonaturNavClick(e, item.id)}
-                          className={`flex items-start gap-3.5 p-2.5 rounded-xl transition-colors group ${
-                            isCurrentDonatur
-                              ? 'bg-amber-50/90 border border-amber-300/80'
-                              : 'hover:bg-slate-50'
-                          }`}
+                          to="/member/donatur-abadi"
+                          onClick={() => setDonaturDropdownOpen(false)}
+                          className="flex items-start gap-3.5 p-2.5 rounded-xl transition-colors hover:bg-slate-50 group"
                         >
                           <div className="w-8 h-8 rounded-lg bg-[#141888]/10 text-[#141888] flex items-center justify-center shrink-0 group-hover:bg-[#141888] group-hover:text-white transition-colors mt-0.5">
                             <IconComponent className="w-4 h-4" />
@@ -840,7 +706,7 @@ export const Header: React.FC<HeaderProps> = ({
                               {item.subtitle}
                             </p>
                           </div>
-                        </a>
+                        </Link>
                       );
                     })}
                   </div>
@@ -851,29 +717,16 @@ export const Header: React.FC<HeaderProps> = ({
             {/* 6. Katalog Literatur */}
             <a
               href="#katalog-literatur"
-              onClick={(e) => handleBerandaNavClick(e, 'katalog-literatur')}
-              className="py-2 text-sm font-semibold text-[#141888] hover:text-[#0B0F4C] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              onClick={(e) => handleBerandaClick(e, 'katalog-literatur')}
+              className="py-2 text-sm font-semibold text-[#141888] hover:text-[#0B0F4C] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Library className="w-4 h-4 text-[#C59B27]" />
               <span>Katalog Literatur</span>
             </a>
           </nav>
 
-          {/* Zone 3: Single Primary Action (Dasbor Pendiri / Beranda) */}
+          {/* Zone 3: Mobile Menu Toggle (Admin button removed from public header per specs) */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                onSwitchView(activeView === 'admin' ? 'public' : 'admin')
-              }
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white shadow-[0_8px_20px_rgba(20,24,136,0.22)] hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
-              <span>
-                {activeView === 'admin' ? 'Beranda Publik' : 'Dasbor Pendiri'}
-              </span>
-            </button>
-
             <button
               type="button"
               aria-label={
@@ -893,7 +746,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Mobile & Compact Tablet Navigation Drawer */}
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="xl:hidden bg-white border-b border-slate-200 px-4 pt-3 pb-6 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto">
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
@@ -903,9 +756,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="grid grid-cols-1 gap-1.5">
               <a
                 href="#profil-perpustakaan"
-                onClick={(e) =>
-                  handleBerandaNavClick(e, 'profil-perpustakaan')
-                }
+                onClick={(e) => handleBerandaClick(e, 'profil-perpustakaan')}
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-medium text-slate-800"
               >
                 <Landmark className="w-4 h-4 text-[#141888]" /> Profil
@@ -913,7 +764,7 @@ export const Header: React.FC<HeaderProps> = ({
               </a>
               <a
                 href="#program-online"
-                onClick={(e) => handleBerandaNavClick(e, 'program-online')}
+                onClick={(e) => handleBerandaClick(e, 'program-online')}
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-medium text-slate-800"
               >
                 <BookOpenCheck className="w-4 h-4 text-[#141888]" /> Program
@@ -921,7 +772,7 @@ export const Header: React.FC<HeaderProps> = ({
               </a>
               <a
                 href="#program-kesadaran"
-                onClick={(e) => handleBerandaNavClick(e, 'program-kesadaran')}
+                onClick={(e) => handleBerandaClick(e, 'program-kesadaran')}
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-medium text-slate-800"
               >
                 <Eye className="w-4 h-4 text-[#5B21B6]" /> Program Kesadaran (4
@@ -929,14 +780,14 @@ export const Header: React.FC<HeaderProps> = ({
               </a>
               <a
                 href="#visi-misi"
-                onClick={(e) => handleBerandaNavClick(e, 'visi-misi')}
+                onClick={(e) => handleBerandaClick(e, 'visi-misi')}
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-medium text-slate-800"
               >
                 <Flame className="w-4 h-4 text-[#C59B27]" /> Visi dan Misi
               </a>
               <a
                 href="#katalog-literatur"
-                onClick={(e) => handleBerandaNavClick(e, 'katalog-literatur')}
+                onClick={(e) => handleBerandaClick(e, 'katalog-literatur')}
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-semibold text-[#141888]"
               >
                 <Library className="w-4 h-4 text-[#C59B27]" /> Katalog Literatur
@@ -950,15 +801,15 @@ export const Header: React.FC<HeaderProps> = ({
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {ORBIT_CODEX_SUBMENU.map((item) => (
-                <a
+                <Link
                   key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => handleCodexNavClick(e, item.id)}
+                  to="/member/orbit-codex"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <Layers className="w-3.5 h-3.5 text-[#5B21B6] shrink-0" />
                   <span>{item.label}</span>
-                </a>
+                </Link>
               ))}
             </div>
           </div>
@@ -969,15 +820,15 @@ export const Header: React.FC<HeaderProps> = ({
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {KAPSUL_WAKTU_SUBMENU.map((item) => (
-                <a
+                <Link
                   key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => handleKapsulNavClick(e, item.id)}
+                  to="/member/kapsul-waktu"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
                   <span>{item.label}</span>
-                </a>
+                </Link>
               ))}
             </div>
           </div>
@@ -988,15 +839,15 @@ export const Header: React.FC<HeaderProps> = ({
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {GOLDEN_DAWN_SUBMENU.map((item) => (
-                <a
+                <Link
                   key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => handleGoldenDawnNavClick(e, item.id)}
+                  to="/member/golden-dawn"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <Sun className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
                   <span>{item.label}</span>
-                </a>
+                </Link>
               ))}
             </div>
           </div>
@@ -1007,10 +858,10 @@ export const Header: React.FC<HeaderProps> = ({
             </p>
             <div className="grid grid-cols-1 gap-1.5">
               {DONATUR_ABADI_SUBMENU.map((item) => (
-                <a
+                <Link
                   key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => handleDonaturNavClick(e, item.id)}
+                  to="/member/donatur-abadi"
+                  onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <span className="flex items-center gap-2">
@@ -1019,23 +870,13 @@ export const Header: React.FC<HeaderProps> = ({
                       {item.label} ({item.pageTitle})
                     </span>
                   </span>
-                  <span className="text-[10px] font-mono text-amber-800">{item.code}</span>
-                </a>
+                  <span className="text-[10px] font-mono text-amber-800">
+                    {item.code}
+                  </span>
+                </Link>
               ))}
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onSwitchView('admin');
-            }}
-            className="w-full py-3 rounded-xl bg-[#141888] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md"
-          >
-            <Sliders className="w-4 h-4 text-amber-300" /> Buka Dasbor Pendiri
-            (Kontrol Admin)
-          </button>
         </div>
       )}
     </header>

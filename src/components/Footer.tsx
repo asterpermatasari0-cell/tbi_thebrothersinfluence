@@ -1,4 +1,10 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   PenTool,
   BookPlus,
@@ -23,12 +29,9 @@ import {
   SITE_LANGUAGES,
   LegalPolicyKey,
   ActionModalKey,
-  MainViewMode,
 } from '../utils/sanctumLogic';
 
 interface FooterProps {
-  onSwitchView: (view: MainViewMode) => void;
-  onNavigateSection: (sectionId: string) => void;
   onOpenBlogPublisher: () => void;
   onOpenActionModal: (action: ActionModalKey) => void;
   onOpenLegalPolicy: (policy: LegalPolicyKey) => void;
@@ -37,14 +40,13 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({
-  onSwitchView,
-  onNavigateSection,
   onOpenBlogPublisher,
   onOpenActionModal,
   onOpenLegalPolicy,
   activeLanguage,
   onChangeLanguage,
 }) => {
+  const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState<
     'penglihatan' | 'bantuan' | 'bahasa' | null
   >(null);
@@ -72,17 +74,20 @@ export const Footer: React.FC<FooterProps> = ({
     };
   }, []);
 
-  const handleLinkClick = (e: React.MouseEvent, sectionId: string) => {
+  const handleBerandaHashClick = (e: React.MouseEvent, sectionId: string) => {
     e.preventDefault();
-    onNavigateSection(sectionId);
+    navigate('/');
+    setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
   };
 
   return (
     <footer className="bg-slate-50 border-t border-slate-200 pt-14 pb-8 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Footer 4-Column Grid: Pusat Bantuan (Kiri) | Struktur Halaman Utama | Submenu Penglihatan (Kanan) | Kontrol Pendiri */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 pb-10 border-b border-slate-200">
-          {/* 1. Sebelah Kiri Struktur Halaman Utama: Pusat Bantuan */}
+          {/* 1. Pusat Bantuan */}
           <div>
             <h3 className="font-serif text-xs font-bold uppercase tracking-widest text-[#5B21B6] mb-4 flex items-center gap-1.5">
               <LifeBuoy className="w-3.5 h-3.5 text-[#5B21B6]" />
@@ -122,25 +127,26 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* 2. Struktur Halaman Utama & Modul Sanctum */}
+          {/* 2. Struktur Halaman & Modul */}
           <div>
             <h3 className="font-serif text-xs font-bold uppercase tracking-widest text-[#141888] mb-4">
               Struktur Halaman &amp; Modul
             </h3>
             <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 font-medium">
               <li>
-                <a
-                  href="#beranda-utama"
-                  onClick={(e) => handleLinkClick(e, 'beranda-utama')}
+                <Link
+                  to="/"
                   className="hover:text-[#141888] font-bold text-slate-900 transition"
                 >
                   Beranda
-                </a>
+                </Link>
               </li>
               <li>
                 <a
                   href="#profil-perpustakaan"
-                  onClick={(e) => handleLinkClick(e, 'profil-perpustakaan')}
+                  onClick={(e) =>
+                    handleBerandaHashClick(e, 'profil-perpustakaan')
+                  }
                   className="hover:text-[#141888] transition"
                 >
                   Profil Perpustakaan
@@ -149,7 +155,7 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <a
                   href="#program-online"
-                  onClick={(e) => handleLinkClick(e, 'program-online')}
+                  onClick={(e) => handleBerandaHashClick(e, 'program-online')}
                   className="hover:text-[#141888] transition"
                 >
                   Program Online (4 Blog PDF / Hal)
@@ -158,7 +164,9 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <a
                   href="#program-kesadaran"
-                  onClick={(e) => handleLinkClick(e, 'program-kesadaran')}
+                  onClick={(e) =>
+                    handleBerandaHashClick(e, 'program-kesadaran')
+                  }
                   className="hover:text-[#5B21B6] transition"
                 >
                   Program Kesadaran (4 Blog PDF / Hal)
@@ -167,56 +175,52 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <a
                   href="#visi-misi"
-                  onClick={(e) => handleLinkClick(e, 'visi-misi')}
+                  onClick={(e) => handleBerandaHashClick(e, 'visi-misi')}
                   className="hover:text-[#141888] transition"
                 >
                   Visi dan Misi
                 </a>
               </li>
               <li className="pt-2 border-t border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => onSwitchView('codex')}
-                  className="hover:text-[#5B21B6] transition flex items-center gap-1.5 text-left cursor-pointer"
+                <Link
+                  to="/member/orbit-codex"
+                  className="hover:text-[#5B21B6] transition flex items-center gap-1.5"
                 >
                   <Orbit className="w-3.5 h-3.5 text-[#5B21B6]" />
                   <span>Orbit Codex</span>
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onSwitchView('kapsul-waktu')}
-                  className="hover:text-[#141888] transition flex items-center gap-1.5 text-left cursor-pointer"
+                <Link
+                  to="/member/kapsul-waktu"
+                  className="hover:text-[#141888] transition flex items-center gap-1.5"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-[#C59B27]" />
                   <span>Kapsul Waktu</span>
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onSwitchView('golden-dawn')}
-                  className="hover:text-[#141888] transition flex items-center gap-1.5 text-left cursor-pointer"
+                <Link
+                  to="/member/golden-dawn"
+                  className="hover:text-[#141888] transition flex items-center gap-1.5"
                 >
                   <Sun className="w-3.5 h-3.5 text-[#C59B27]" />
                   <span>Golden Dawn</span>
-                </button>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onSwitchView('donatur-abadi')}
-                  className="hover:text-[#141888] transition flex items-center gap-1.5 text-left cursor-pointer"
+                <Link
+                  to="/member/donatur-abadi"
+                  className="hover:text-[#141888] transition flex items-center gap-1.5"
                 >
                   <Crown className="w-3.5 h-3.5 text-[#C59B27]" />
                   <span>Donatur Abadi</span>
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
 
-          {/* 3. Sebelah Kanan Struktur Halaman Utama: Submenu Penglihatan */}
+          {/* 3. Penglihatan */}
           <div>
             <h3 className="font-serif text-xs font-bold uppercase tracking-widest text-[#141888] mb-4 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#C59B27]" />
@@ -289,21 +293,19 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onSwitchView('admin')}
-                  className="text-[#141888] hover:underline flex items-center gap-1.5 font-bold cursor-pointer"
+                <Link
+                  to="/admin"
+                  className="text-[#141888] hover:underline flex items-center gap-1.5 font-bold"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" /> Dasbor Pendiri (Admin)
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bahasa Situs Web & Tatanan Horizontal Dokumen Kepatuhan Resmi */}
+        {/* Bahasa Situs Web & Tatanan Dokumen Kepatuhan */}
         <div className="py-6 border-b border-slate-200 flex flex-col lg:flex-row items-center justify-between gap-4">
-          {/* Tatanan Horizontal = Kebijakan Privasi, Syarat & Ketentuan, Kebijakan Pengembalian Dana */}
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 sm:gap-6 text-xs sm:text-sm font-semibold">
             <button
               type="button"
@@ -337,7 +339,6 @@ export const Footer: React.FC<FooterProps> = ({
             </button>
           </div>
 
-          {/* Dropdown: Ubah Bahasa Situs Web */}
           <div
             ref={langMenuRef}
             className="relative"
@@ -401,7 +402,6 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        {/* Final Copyright & Palette Note */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
           <p>
             © 2026 The Brothers Influence (TBI). Seluruh Hak Cipta Literatur

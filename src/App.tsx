@@ -4,11 +4,18 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  Link,
+  useNavigate,
+} from 'react-router-dom';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import {
   PillarKey,
   ProgramCategory,
-  MainViewMode,
   FounderAdminTab,
   OrbitCodexSectionId,
   OrbitCodexPageMode,
@@ -140,8 +147,119 @@ function getTodayIndonesian(): string {
   });
 }
 
+function AdminRouteGate({
+  onSwitchToPublic,
+  ...adminProps
+}: React.ComponentProps<typeof FounderAdminView>) {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('tbi_admin_auth') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const adminPassword =
+      import.meta.env.VITE_ADMIN_PASSWORD || 'TBI-Founder-2026';
+    if (passwordInput === adminPassword) {
+      try {
+        sessionStorage.setItem('tbi_admin_auth', 'true');
+      } catch {}
+      setIsAuthenticated(true);
+      setErrorMsg(null);
+    } else {
+      setErrorMsg(
+        'Kata sandi salah. Gunakan kredensial resmi pendiri TBI (default: TBI-Founder-2026).'
+      );
+    }
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen esoteric-white-bg flex flex-col items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200/90 shadow-[0_24px_60px_rgba(11,15,76,0.18)] p-8 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#0B0F4C] to-[#141888] flex items-center justify-center shadow-lg">
+              <ShieldCheck className="w-7 h-7 text-amber-300" />
+            </div>
+            <h1 className="font-serif font-bold text-xl sm:text-2xl text-slate-950">
+              Gerbang Pendiri TBI
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Akses rahasia administrator untuk pengelolaan penuh seluruh modul
+              Sanctum Literasi &amp; Kesadaran.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Email / Identitas Pendiri
+              </label>
+              <input
+                type="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="founder@thebrothersinfluence.org"
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#141888] mb-1.5">
+                Kata Sandi Rahasia
+              </label>
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Masukkan kata sandi..."
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#141888] focus:ring-2 focus:ring-[#141888]/20 text-sm outline-none"
+                required
+              />
+            </div>
+
+            {errorMsg && (
+              <p className="text-xs text-rose-600 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B0F4C] via-[#141888] to-[#5B21B6] text-white font-semibold text-sm shadow-lg hover:opacity-95 transition-opacity cursor-pointer"
+            >
+              Masuk ke Dasbor Pendiri
+            </button>
+          </form>
+
+          <div className="pt-4 border-t border-slate-100 text-center">
+            <Link
+              to="/"
+              className="text-xs font-semibold text-[#141888] hover:underline"
+            >
+              ← Kembali ke Beranda Publik TBI
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <FounderAdminView {...adminProps} onSwitchToPublic={onSwitchToPublic} />
+  );
+}
+
 export default function App() {
-  const [activeView, setActiveView] = useState<MainViewMode>('public');
+  const navigate = useNavigate();
+
   const [activeAdminTab, setActiveAdminTab] =
     useState<FounderAdminTab>('keterhubungan');
   const [activeCodexPage, setActiveCodexPage] =
@@ -316,12 +434,12 @@ export default function App() {
 
   const openFounderDashboard = (tab: FounderAdminTab = 'keterhubungan') => {
     setActiveAdminTab(tab);
-    setActiveView('admin');
+    navigate('/admin');
     window.scrollTo(0, 0);
   };
 
   const handleNavigateSection = (sectionId: string) => {
-    setActiveView('public');
+    navigate('/');
     setTimeout(() => {
       const el = document.getElementById(sectionId);
       if (el) {
@@ -331,13 +449,13 @@ export default function App() {
   };
 
   const handleOpenCodexFront = () => {
-    setActiveView('codex');
+    navigate('/member/orbit-codex');
     setActiveCodexPage('front');
     window.scrollTo(0, 0);
   };
 
   const handleNavigateCodexSection = (sectionId: OrbitCodexSectionId) => {
-    setActiveView('codex');
+    navigate('/member/orbit-codex');
     if (DEDICATED_CODEX_IDS.includes(sectionId as CodexVolumeId)) {
       setActiveCodexPage(sectionId as CodexVolumeId);
       window.scrollTo(0, 0);
@@ -353,7 +471,7 @@ export default function App() {
   };
 
   const handleNavigateKapsulWaktu = (submenuId: KapsulWaktuSubmenuId) => {
-    setActiveView('kapsul-waktu');
+    navigate('/member/kapsul-waktu');
     setActiveKapsulSubmenu(submenuId);
     if (submenuId === 'galeri-seni' || submenuId === 'peta-sephirot') {
       window.scrollTo(0, 0);
@@ -370,26 +488,26 @@ export default function App() {
   };
 
   const handleNavigateGoldenDawn = (submenuId: GoldenDawnSubmenuId) => {
-    setActiveView('golden-dawn');
+    navigate('/member/golden-dawn');
     setActiveGoldenDawnSubmenu(submenuId);
     window.scrollTo(0, 0);
   };
 
   const handleNavigateDonaturAbadi = (submenuId: DonaturAbadiSubmenuId) => {
-    setActiveView('donatur-abadi');
+    navigate('/member/donatur-abadi');
     setActiveDonaturAbadiSubmenu(submenuId);
     window.scrollTo(0, 0);
   };
 
   const handleNavigatePublicTarget = (
-    view: MainViewMode,
+    view: 'public' | 'codex' | 'kapsul-waktu' | 'golden-dawn' | 'donatur-abadi' | 'admin',
     subTarget?: string
   ) => {
     if (view === 'public') {
       if (subTarget) {
         handleNavigateSection(subTarget);
       } else {
-        setActiveView('public');
+        navigate('/');
         window.scrollTo(0, 0);
       }
       return;
@@ -424,14 +542,14 @@ export default function App() {
   const handleQuickEditSection = (key: PillarKey) => {
     setSelectedPillar(key);
     setActiveAdminTab('beranda');
-    setActiveView('admin');
+    navigate('/admin');
     window.scrollTo(0, 0);
   };
 
   const handleOpenBlogPublisher = () => {
     setEditingBlogId(null);
     setActiveAdminTab('beranda');
-    setActiveView('admin');
+    navigate('/admin');
     setTimeout(() => {
       const form = document.getElementById('blogPublishForm');
       if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -506,7 +624,7 @@ export default function App() {
   const handleStartEditBlog = (blogId: number) => {
     setEditingBlogId(blogId);
     setActiveAdminTab('beranda');
-    setActiveView('admin');
+    navigate('/admin');
     setTimeout(() => {
       const form = document.getElementById('blogPublishForm');
       if (form) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -521,7 +639,6 @@ export default function App() {
     showToast('Artikel berhasil dihapus dari Blog Bacaan.');
   };
 
-  // Katalog Literatur CRUD
   const handleUpsertLibraryBook = (payload: {
     editId?: number | null;
     title: string;
@@ -548,7 +665,6 @@ export default function App() {
     showToast('Buku berhasil dihapus dari Katalog Literatur TBI.');
   };
 
-  // Orbit Codex CRUD
   const handleUpdateCodexVolume = (
     volumeId: CodexVolumeId,
     patch: {
@@ -598,7 +714,6 @@ export default function App() {
     showToast('Anotasi berhasil dihapus dari Rak Blog Codex.');
   };
 
-  // Kapsul Waktu CRUD
   const handleUpsertKapsulFeature = (payload: {
     editId?: string | null;
     label: string;
@@ -695,7 +810,6 @@ export default function App() {
     showToast('Blog kajian berhasil dihapus dari Peta Sephirot.');
   };
 
-  // Golden Dawn CRUD
   const handleUpsertGoldenDawnItem = (payload: {
     editId?: number | null;
     code: string;
@@ -791,7 +905,6 @@ export default function App() {
     showToast('Pilar Energi Emas berhasil dihapus.');
   };
 
-  // Donatur Abadi CRUD
   const handleUpsertEndowmentDonor = (payload: {
     editId?: number | null;
     name: string;
@@ -861,7 +974,9 @@ export default function App() {
       return;
     }
     setClosingTribute(res.closing);
-    showToast('Halaman Penutup Penjaga Gerbang Lentera Esoteris berhasil diperbarui!');
+    showToast(
+      'Halaman Penutup Penjaga Gerbang Lentera Esoteris berhasil diperbarui!'
+    );
   };
 
   const handleChangeAppearance = (next: SystemAppearanceConfig) => {
@@ -891,7 +1006,9 @@ export default function App() {
     setClosingTribute(PENJAGA_GERBANG_CLOSING);
     setAppearance(DEFAULT_SYSTEM_APPEARANCE);
     setEditingBlogId(null);
-    showToast('Seluruh 6 modul dan tampilan Sanctum telah dikembalikan ke pengaturan awal.');
+    showToast(
+      'Seluruh 6 modul dan tampilan Sanctum telah dikembalikan ke pengaturan awal.'
+    );
   };
 
   const handleSubmitNewBook = (payload: {
@@ -937,196 +1054,190 @@ export default function App() {
       id="top"
       className="esoteric-white-bg min-h-screen flex flex-col selection:bg-[#141888] selection:text-white"
     >
-      <Header
-        activeView={activeView}
-        activeCodexPage={activeCodexPage}
-        activeKapsulSubmenu={activeKapsulSubmenu}
-        activeGoldenDawnSubmenu={activeGoldenDawnSubmenu}
-        activeDonaturAbadiSubmenu={activeDonaturAbadiSubmenu}
-        onlineBlogs={onlineBlogs}
-        onSwitchView={(v) => {
-          setActiveView(v);
-          if (v === 'admin') setActiveAdminTab('keterhubungan');
-          if (v === 'codex') setActiveCodexPage('front');
-          if (v === 'kapsul-waktu')
-            setActiveKapsulSubmenu('apa-itu-kapsul-waktu');
-          if (v === 'golden-dawn')
-            setActiveGoldenDawnSubmenu('apa-itu-golden-dawn');
-          if (v === 'donatur-abadi')
-            setActiveDonaturAbadiSubmenu('profil-donatur');
-          window.scrollTo(0, 0);
-        }}
-        onNavigateSection={handleNavigateSection}
-        onReadBlog={(id) => setReadingBlogId(id)}
-        onNavigateCodex={handleNavigateCodexSection}
-        onOpenCodexFront={handleOpenCodexFront}
-        onNavigateKapsulWaktu={handleNavigateKapsulWaktu}
-        onNavigateGoldenDawn={handleNavigateGoldenDawn}
-        onNavigateDonaturAbadi={handleNavigateDonaturAbadi}
-        activeLanguage={activeLanguage}
-      />
+      <Header activeLanguage={activeLanguage} />
 
-      {activeView === 'public' ? (
-        <PublicSanctumView
-          sectionData={sectionData}
-          onlineBlogs={onlineBlogs}
-          libraryBooks={libraryBooks}
-          onQuickEditSection={handleQuickEditSection}
-          onOpenBlogPublisher={handleOpenBlogPublisher}
-          onReadBlog={(id) => setReadingBlogId(id)}
-          onToggleReadBlog={(id, forceRead) =>
-            handleToggleReadBlog(id, forceRead)
+      <Routes>
+        {/* / (Beranda Publik) */}
+        <Route
+          path="/"
+          element={
+            <PublicSanctumView
+              sectionData={sectionData}
+              onlineBlogs={onlineBlogs}
+              libraryBooks={libraryBooks}
+              onQuickEditSection={handleQuickEditSection}
+              onOpenBlogPublisher={handleOpenBlogPublisher}
+              onReadBlog={(id) => setReadingBlogId(id)}
+              onToggleReadBlog={(id, forceRead) =>
+                handleToggleReadBlog(id, forceRead)
+              }
+              onMarkAllBlogsRead={handleMarkAllBlogsRead}
+              onAppendNextPage={handleAppendNextPage}
+              onRemoveNextPage={handleRemoveNextPage}
+              onEditBlog={handleStartEditBlog}
+              onDeleteBlog={handleDeleteBlog}
+              onOpenActionModal={(action) => setActiveActionModal(action)}
+              onSwitchToAdmin={() => openFounderDashboard('beranda')}
+              onNavigatePublicTarget={handleNavigatePublicTarget}
+              fontScale={appearance.fontScale}
+              onChangeFontScale={handleChangeBetaFontScale}
+            />
           }
-          onMarkAllBlogsRead={handleMarkAllBlogsRead}
-          onAppendNextPage={handleAppendNextPage}
-          onRemoveNextPage={handleRemoveNextPage}
-          onEditBlog={handleStartEditBlog}
-          onDeleteBlog={handleDeleteBlog}
-          onOpenActionModal={(action) => setActiveActionModal(action)}
-          onSwitchToAdmin={() => openFounderDashboard('beranda')}
-          onNavigatePublicTarget={handleNavigatePublicTarget}
-          fontScale={appearance.fontScale}
-          onChangeFontScale={handleChangeBetaFontScale}
         />
-      ) : activeView === 'codex' ? (
-        <OrbitCodexView
-          activeCodexPage={activeCodexPage}
-          codexVolumes={codexVolumes}
-          codexBlogs={codexBlogs}
-          onAddCodexBlog={(payload) => handleUpsertCodexBlog(payload)}
-          onNavigateCodexSection={handleNavigateCodexSection}
-          onOpenFounderDashboard={() => openFounderDashboard('codex')}
-          onBackToBeranda={() => {
-            setActiveView('public');
-            window.scrollTo(0, 0);
-          }}
-          onNavigatePublicTarget={handleNavigatePublicTarget}
-          fontScale={appearance.fontScale}
-          onChangeFontScale={handleChangeBetaFontScale}
+
+        {/* /member routing */}
+        <Route path="/member" element={<Navigate to="/member/orbit-codex" replace />} />
+        <Route
+          path="/member/orbit-codex"
+          element={
+            <OrbitCodexView
+              activeCodexPage={activeCodexPage}
+              codexVolumes={codexVolumes}
+              codexBlogs={codexBlogs}
+              onAddCodexBlog={(payload) => handleUpsertCodexBlog(payload)}
+              onNavigateCodexSection={handleNavigateCodexSection}
+              onOpenFounderDashboard={() => openFounderDashboard('codex')}
+              onBackToBeranda={() => {
+                navigate('/');
+                window.scrollTo(0, 0);
+              }}
+              onNavigatePublicTarget={handleNavigatePublicTarget}
+              fontScale={appearance.fontScale}
+              onChangeFontScale={handleChangeBetaFontScale}
+            />
+          }
         />
-      ) : activeView === 'kapsul-waktu' ? (
-        <KapsulWaktuView
-          activeSubmenu={activeKapsulSubmenu}
-          kapsulFeatures={kapsulFeatures}
-          galeriArtworks={galeriArtworks}
-          sephirotBlogs={sephirotBlogs}
-          onSelectSubmenu={handleNavigateKapsulWaktu}
-          onOpenFounderDashboard={() => openFounderDashboard('kapsul')}
-          onBackToBeranda={() => {
-            setActiveView('public');
-            window.scrollTo(0, 0);
-          }}
-          onNavigatePublicTarget={handleNavigatePublicTarget}
-          fontScale={appearance.fontScale}
-          onChangeFontScale={handleChangeBetaFontScale}
+        <Route
+          path="/member/kapsul-waktu"
+          element={
+            <KapsulWaktuView
+              activeSubmenu={activeKapsulSubmenu}
+              kapsulFeatures={kapsulFeatures}
+              galeriArtworks={galeriArtworks}
+              sephirotBlogs={sephirotBlogs}
+              onSelectSubmenu={handleNavigateKapsulWaktu}
+              onOpenFounderDashboard={() => openFounderDashboard('kapsul')}
+              onBackToBeranda={() => {
+                navigate('/');
+                window.scrollTo(0, 0);
+              }}
+              onNavigatePublicTarget={handleNavigatePublicTarget}
+              fontScale={appearance.fontScale}
+              onChangeFontScale={handleChangeBetaFontScale}
+            />
+          }
         />
-      ) : activeView === 'golden-dawn' ? (
-        <GoldenDawnView
-          activeSubmenu={activeGoldenDawnSubmenu}
-          goldenDawnItems={goldenDawnItems}
-          videoRegistry={videoRegistry}
-          energiEmasPillars={energiEmasPillars}
-          onSelectSubmenu={handleNavigateGoldenDawn}
-          onOpenFounderDashboard={() => openFounderDashboard('golden-dawn')}
-          onBackToBeranda={() => {
-            setActiveView('public');
-            window.scrollTo(0, 0);
-          }}
-          onNavigatePublicTarget={handleNavigatePublicTarget}
-          fontScale={appearance.fontScale}
-          onChangeFontScale={handleChangeBetaFontScale}
+        <Route
+          path="/member/golden-dawn"
+          element={
+            <GoldenDawnView
+              activeSubmenu={activeGoldenDawnSubmenu}
+              goldenDawnItems={goldenDawnItems}
+              videoRegistry={videoRegistry}
+              energiEmasPillars={energiEmasPillars}
+              onSelectSubmenu={handleNavigateGoldenDawn}
+              onOpenFounderDashboard={() => openFounderDashboard('golden-dawn')}
+              onBackToBeranda={() => {
+                navigate('/');
+                window.scrollTo(0, 0);
+              }}
+              onNavigatePublicTarget={handleNavigatePublicTarget}
+              fontScale={appearance.fontScale}
+              onChangeFontScale={handleChangeBetaFontScale}
+            />
+          }
         />
-      ) : activeView === 'donatur-abadi' ? (
-        <DonaturAbadiView
-          activeSubmenu={activeDonaturAbadiSubmenu}
-          endowmentDonors={endowmentDonors}
-          manuscriptDonors={manuscriptDonors}
-          closingTribute={closingTribute}
-          onSelectSubmenu={handleNavigateDonaturAbadi}
-          onOpenFounderDashboard={() => openFounderDashboard('donatur')}
-          onBackToBeranda={() => {
-            setActiveView('public');
-            window.scrollTo(0, 0);
-          }}
-          onNavigatePublicTarget={handleNavigatePublicTarget}
-          fontScale={appearance.fontScale}
-          onChangeFontScale={handleChangeBetaFontScale}
+        <Route
+          path="/member/donatur-abadi"
+          element={
+            <DonaturAbadiView
+              activeSubmenu={activeDonaturAbadiSubmenu}
+              endowmentDonors={endowmentDonors}
+              manuscriptDonors={manuscriptDonors}
+              closingTribute={closingTribute}
+              onSelectSubmenu={handleNavigateDonaturAbadi}
+              onOpenFounderDashboard={() => openFounderDashboard('donatur')}
+              onBackToBeranda={() => {
+                navigate('/');
+                window.scrollTo(0, 0);
+              }}
+              onNavigatePublicTarget={handleNavigatePublicTarget}
+              fontScale={appearance.fontScale}
+              onChangeFontScale={handleChangeBetaFontScale}
+            />
+          }
         />
-      ) : (
-        <FounderAdminView
-          activeTab={activeAdminTab}
-          onSelectTab={setActiveAdminTab}
-          sectionData={sectionData}
-          selectedPillar={selectedPillar}
-          onSelectPillar={setSelectedPillar}
-          onSaveSection={handleSaveSection}
-          onlineBlogs={onlineBlogs}
-          editingBlogId={editingBlogId}
-          onCancelEditBlog={() => setEditingBlogId(null)}
-          onPublishOrUpdateBlog={handlePublishOrUpdateBlog}
-          onAppendNextPage={handleAppendNextPage}
-          onRemoveNextPage={handleRemoveNextPage}
-          onStartEditBlog={handleStartEditBlog}
-          onDeleteBlog={handleDeleteBlog}
-          libraryBooks={libraryBooks}
-          onUpsertLibraryBook={handleUpsertLibraryBook}
-          onDeleteLibraryBook={handleDeleteLibraryBook}
-          codexVolumes={codexVolumes}
-          codexBlogs={codexBlogs}
-          onUpdateCodexVolume={handleUpdateCodexVolume}
-          onUpsertCodexBlog={handleUpsertCodexBlog}
-          onDeleteCodexBlog={handleDeleteCodexBlog}
-          kapsulFeatures={kapsulFeatures}
-          galeriArtworks={galeriArtworks}
-          sephirotBlogs={sephirotBlogs}
-          onUpsertKapsulFeature={handleUpsertKapsulFeature}
-          onDeleteKapsulFeature={handleDeleteKapsulFeature}
-          onUpsertGaleriArtwork={handleUpsertGaleriArtwork}
-          onDeleteGaleriArtwork={handleDeleteGaleriArtwork}
-          onUpsertSephirotBlog={handleUpsertSephirotBlog}
-          onDeleteSephirotBlog={handleDeleteSephirotBlog}
-          goldenDawnItems={goldenDawnItems}
-          videoRegistry={videoRegistry}
-          energiEmasPillars={energiEmasPillars}
-          onUpsertGoldenDawnItem={handleUpsertGoldenDawnItem}
-          onDeleteGoldenDawnItem={handleDeleteGoldenDawnItem}
-          onUpsertVideoItem={handleUpsertVideoItem}
-          onDeleteVideoEpisode={handleDeleteVideoEpisode}
-          onUpsertEnergiEmasPillar={handleUpsertEnergiEmasPillar}
-          onDeleteEnergiEmasPillar={handleDeleteEnergiEmasPillar}
-          endowmentDonors={endowmentDonors}
-          manuscriptDonors={manuscriptDonors}
-          closingTribute={closingTribute}
-          onUpsertEndowmentDonor={handleUpsertEndowmentDonor}
-          onDeleteEndowmentDonor={handleDeleteEndowmentDonor}
-          onUpsertManuscriptDonor={handleUpsertManuscriptDonor}
-          onDeleteManuscriptDonor={handleDeleteManuscriptDonor}
-          onUpdateClosingTribute={handleUpdateClosingTribute}
-          appearance={appearance}
-          onChangeAppearance={handleChangeAppearance}
-          onNavigatePublicTarget={handleNavigatePublicTarget}
-          onResetDefaults={handleResetDefaults}
-          onSwitchToPublic={() => {
-            setActiveView('public');
-            window.scrollTo(0, 0);
-          }}
+
+        {/* /admin route with auth gate */}
+        <Route
+          path="/admin"
+          element={
+            <AdminRouteGate
+              activeTab={activeAdminTab}
+              onSelectTab={setActiveAdminTab}
+              sectionData={sectionData}
+              selectedPillar={selectedPillar}
+              onSelectPillar={setSelectedPillar}
+              onSaveSection={handleSaveSection}
+              onlineBlogs={onlineBlogs}
+              editingBlogId={editingBlogId}
+              onCancelEditBlog={() => setEditingBlogId(null)}
+              onPublishOrUpdateBlog={handlePublishOrUpdateBlog}
+              onAppendNextPage={handleAppendNextPage}
+              onRemoveNextPage={handleRemoveNextPage}
+              onStartEditBlog={handleStartEditBlog}
+              onDeleteBlog={handleDeleteBlog}
+              libraryBooks={libraryBooks}
+              onUpsertLibraryBook={handleUpsertLibraryBook}
+              onDeleteLibraryBook={handleDeleteLibraryBook}
+              codexVolumes={codexVolumes}
+              codexBlogs={codexBlogs}
+              onUpdateCodexVolume={handleUpdateCodexVolume}
+              onUpsertCodexBlog={handleUpsertCodexBlog}
+              onDeleteCodexBlog={handleDeleteCodexBlog}
+              kapsulFeatures={kapsulFeatures}
+              galeriArtworks={galeriArtworks}
+              sephirotBlogs={sephirotBlogs}
+              onUpsertKapsulFeature={handleUpsertKapsulFeature}
+              onDeleteKapsulFeature={handleDeleteKapsulFeature}
+              onUpsertGaleriArtwork={handleUpsertGaleriArtwork}
+              onDeleteGaleriArtwork={handleDeleteGaleriArtwork}
+              onUpsertSephirotBlog={handleUpsertSephirotBlog}
+              onDeleteSephirotBlog={handleDeleteSephirotBlog}
+              goldenDawnItems={goldenDawnItems}
+              videoRegistry={videoRegistry}
+              energiEmasPillars={energiEmasPillars}
+              onUpsertGoldenDawnItem={handleUpsertGoldenDawnItem}
+              onDeleteGoldenDawnItem={handleDeleteGoldenDawnItem}
+              onUpsertVideoItem={handleUpsertVideoItem}
+              onDeleteVideoEpisode={handleDeleteVideoEpisode}
+              onUpsertEnergiEmasPillar={handleUpsertEnergiEmasPillar}
+              onDeleteEnergiEmasPillar={handleDeleteEnergiEmasPillar}
+              endowmentDonors={endowmentDonors}
+              manuscriptDonors={manuscriptDonors}
+              closingTribute={closingTribute}
+              onUpsertEndowmentDonor={handleUpsertEndowmentDonor}
+              onDeleteEndowmentDonor={handleDeleteEndowmentDonor}
+              onUpsertManuscriptDonor={handleUpsertManuscriptDonor}
+              onDeleteManuscriptDonor={handleDeleteManuscriptDonor}
+              onUpdateClosingTribute={handleUpdateClosingTribute}
+              appearance={appearance}
+              onChangeAppearance={handleChangeAppearance}
+              onNavigatePublicTarget={handleNavigatePublicTarget}
+              onResetDefaults={handleResetDefaults}
+              onSwitchToPublic={() => {
+                navigate('/');
+                window.scrollTo(0, 0);
+              }}
+            />
+          }
         />
-      )}
+
+        {/* Fallback unknown route */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
 
       <Footer
-        onSwitchView={(v) => {
-          setActiveView(v);
-          if (v === 'admin') setActiveAdminTab('keterhubungan');
-          if (v === 'codex') setActiveCodexPage('front');
-          if (v === 'kapsul-waktu')
-            setActiveKapsulSubmenu('apa-itu-kapsul-waktu');
-          if (v === 'golden-dawn')
-            setActiveGoldenDawnSubmenu('apa-itu-golden-dawn');
-          if (v === 'donatur-abadi')
-            setActiveDonaturAbadiSubmenu('profil-donatur');
-          window.scrollTo(0, 0);
-        }}
-        onNavigateSection={handleNavigateSection}
         onOpenBlogPublisher={handleOpenBlogPublisher}
         onOpenActionModal={(action) => setActiveActionModal(action)}
         onOpenLegalPolicy={(policy) => setActiveLegalPolicy(policy)}
