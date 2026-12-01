@@ -171,20 +171,20 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-2 sm:gap-3 xl:gap-4 h-16 sm:h-20">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 h-16 sm:h-20">
           {/* Zone 1: Horizontal TBI Brand Logo */}
           <Link
             to="/"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2 sm:gap-2.5 group focus:outline-none min-w-0 shrink sm:shrink-0"
           >
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[6px] bg-[#141888] flex items-center justify-center shadow-[0_6px_18px_rgba(20,24,136,0.24)] group-hover:bg-[#0B0F4C] transition-colors shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[6px] bg-[#0B1942] flex items-center justify-center shadow-[0_6px_18px_rgba(11,25,66,0.22)] group-hover:bg-[#141888] transition-colors shrink-0 border border-[#D4AF37]/30">
               <span className="text-white font-sans font-extrabold text-xs sm:text-base tracking-wider">
                 TBI
               </span>
             </div>
-            <span className="font-sans font-extrabold text-[13px] sm:text-base xl:text-[17px] tracking-tight text-slate-950 truncate sm:whitespace-nowrap group-hover:text-[#141888] transition-colors">
+            <span className="font-sans font-extrabold text-[13px] sm:text-sm 2xl:text-[17px] tracking-tight text-slate-950 truncate sm:whitespace-nowrap group-hover:text-[#0B1942] transition-colors">
               The Brothers Influence
             </span>
           </Link>
@@ -192,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
           {/* Zone 2: Desktop Navigation with Beranda & Orbit Codex Dropdowns */}
           <nav
             aria-label="Navigasi Utama"
-            className="hidden xl:flex items-center gap-3.5 2xl:gap-5"
+            className="hidden xl:flex items-center gap-2 2xl:gap-4"
           >
             {/* 1. Menu Beranda */}
             <div
@@ -210,16 +210,16 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                   navigate('/');
                   handleTriggerToggle('beranda', berandaDropdownOpen);
                 }}
-                className={`py-2 text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2 text-[13px] 2xl:text-sm font-semibold flex items-center gap-1 2xl:gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isPublicActive
                     ? 'text-[#141888]'
                     : 'text-[#0B0F4C] hover:text-[#141888]'
                 }`}
               >
-                <Compass className="w-4 h-4 text-[#141888]" />
+                <Compass className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#141888]" />
                 <span>Beranda</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#C59B27] transition-transform duration-150 ${
+                  className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27] transition-transform duration-150 ${
                     berandaDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -329,16 +329,16 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               <Link
                 to="/member/orbit-codex"
                 onClick={() => handleTriggerToggle('codex', codexDropdownOpen)}
-                className={`py-2 text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2 text-[13px] 2xl:text-sm font-semibold flex items-center gap-1 2xl:gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isCodexActive
                     ? 'text-[#5B21B6]'
                     : 'text-[#0B0F4C] hover:text-[#5B21B6]'
                 }`}
               >
-                <Orbit className="w-4 h-4 text-[#5B21B6]" />
+                <Orbit className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#5B21B6]" />
                 <span>Orbit Codex</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#C59B27] transition-transform duration-150 ${
+                  className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27] transition-transform duration-150 ${
                     codexDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -432,16 +432,16 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
               <Link
                 to="/member/kapsul-waktu"
                 onClick={() => handleTriggerToggle('kapsul', kapsulDropdownOpen)}
-                className={`py-2 text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2 text-[13px] 2xl:text-sm font-semibold flex items-center gap-1 2xl:gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isKapsulActive
                     ? 'text-[#141888]'
                     : 'text-[#0B0F4C] hover:text-[#141888]'
                 }`}
               >
-                <KeyRound className="w-4 h-4 text-[#C59B27]" />
+                <KeyRound className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27]" />
                 <span>Kapsul Waktu</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#C59B27] transition-transform duration-150 ${
+                  className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27] transition-transform duration-150 ${
                     kapsulDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -538,16 +538,16 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 onClick={() =>
                   handleTriggerToggle('golden-dawn', goldenDawnDropdownOpen)
                 }
-                className={`py-2 text-sm font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2 text-[13px] 2xl:text-sm font-semibold transition-colors flex items-center gap-1 2xl:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isGoldenDawnActive
                     ? 'text-[#141888] font-bold'
                     : 'text-slate-700 hover:text-[#141888]'
                 }`}
               >
-                <Sun className="w-4 h-4 text-[#C59B27]" />
+                <Sun className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27]" />
                 <span>Golden Dawn</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#C59B27] transition-transform duration-200 ${
+                  className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27] transition-transform duration-200 ${
                     goldenDawnDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -646,16 +646,16 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 onClick={() =>
                   handleTriggerToggle('donatur', donaturDropdownOpen)
                 }
-                className={`py-2 text-sm font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`py-2 text-[13px] 2xl:text-sm font-semibold transition-colors flex items-center gap-1 2xl:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isDonaturActive
                     ? 'text-[#141888] font-bold'
                     : 'text-slate-700 hover:text-[#141888]'
                 }`}
               >
-                <Crown className="w-4 h-4 text-[#C59B27]" />
+                <Crown className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27]" />
                 <span>Donatur Abadi</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#C59B27] transition-transform duration-200 ${
+                  className={`w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27] transition-transform duration-200 ${
                     donaturDropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -734,28 +734,30 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
             <a
               href="#katalog-literatur"
               onClick={(e) => handleBerandaClick(e, 'katalog-literatur')}
-              className="py-2 text-sm font-semibold text-[#141888] hover:text-[#0B0F4C] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="py-2 text-[13px] 2xl:text-sm font-semibold text-[#141888] hover:text-[#0B0F4C] transition-colors flex items-center gap-1 2xl:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Library className="w-4 h-4 text-[#C59B27]" />
-              <span>Katalog Literatur</span>
+              <Library className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 text-[#C59B27]" />
+              <span>
+                Katalog<span className="hidden 2xl:inline"> Literatur</span>
+              </span>
             </a>
           </nav>
 
           {/* Zone 3: Member Session / "Masuk Ruang Member" / Mobile Menu */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 2xl:gap-2 shrink-0">
             {/* If member is logged in, show user info & Logout across both / and /member/* */}
             {memberUser && (
-              <div className="hidden md:flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs">
-                <div className="flex items-center gap-1.5 text-slate-900 font-bold">
-                  <UserCheck className="w-4 h-4 text-[#141888]" />
-                  <span className="truncate max-w-[140px]">
+              <div className="hidden md:flex items-center gap-1.5 2xl:gap-2 px-2 2xl:px-2.5 py-1 rounded-xl bg-slate-100/90 border border-slate-200 text-xs">
+                <div className="flex items-center gap-1 2xl:gap-1.5 text-slate-900 font-bold">
+                  <UserCheck className="w-3.5 h-3.5 text-[#0B1942] shrink-0" />
+                  <span className="truncate max-w-[84px] 2xl:max-w-[130px]">
                     {memberUser.user_metadata?.full_name || memberUser.email}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B0F4C] text-amber-300 font-semibold hover:bg-[#141888] transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B1942] text-amber-300 font-semibold hover:bg-[#141888] transition cursor-pointer shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Keluar</span>
@@ -767,10 +769,12 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
             {isPublicActive && (
               <Link
                 to="/member"
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-gradient-to-r from-[#141888] via-[#1E1B4B] to-[#5B21B6] text-white shadow-[0_8px_20px_rgba(20,24,136,0.22)] hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 2xl:px-4 py-2 rounded-xl font-semibold text-xs 2xl:text-sm bg-[#0B1942] hover:bg-[#141888] text-white border border-[#D4AF37]/40 shadow-[0_8px_20px_rgba(11,25,66,0.18)] transition whitespace-nowrap shrink-0"
               >
-                <KeyRound className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
-                <span>Masuk Ruang Member</span>
+                <KeyRound className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D4AF37]" />
+                <span>
+                  <span className="hidden 2xl:inline">Masuk </span>Ruang Member
+                </span>
               </Link>
             )}
 

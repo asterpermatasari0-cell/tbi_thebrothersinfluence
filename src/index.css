@@ -51,7 +51,52 @@ body {
 }
 
 .tbi-reading-prose {
-  line-height: var(--tbi-reading-leading, 1.75);
+  line-height: var(--tbi-reading-leading, 1.8);
+  max-width: 72ch;
+}
+
+/* Luxury editorial drop-cap for opening essay paragraphs */
+.tbi-editorial-dropcap::first-letter {
+  font-family: var(--font-serif);
+  float: left;
+  font-size: 3.15rem;
+  line-height: 0.84;
+  font-weight: 700;
+  color: var(--tbi-imperial, #0B1942);
+  padding-right: 0.65rem;
+  padding-top: 0.22rem;
+}
+
+.tbi-editorial-dropcap-dark::first-letter {
+  font-family: var(--font-serif);
+  float: left;
+  font-size: 3.15rem;
+  line-height: 0.84;
+  font-weight: 700;
+  color: var(--tbi-gold, #D4AF37);
+  padding-right: 0.65rem;
+  padding-top: 0.22rem;
+}
+
+/* Fine gold editorial hairline divider */
+.tbi-gold-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tbi-gold, #D4AF37) 75%, transparent) 0%,
+    color-mix(in srgb, var(--tbi-gold, #D4AF37) 25%, transparent) 60%,
+    transparent 100%
+  );
+}
+
+.tbi-gold-hairline-center {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--tbi-gold, #D4AF37) 70%, transparent) 50%,
+    transparent 100%
+  );
 }
 
 /* Hide scrollbars cleanly for single-line horizontal mobile submenu rails */
@@ -64,12 +109,12 @@ body {
 }
 
 .esoteric-white-bg {
-  background-color: var(--tbi-surface, #FFFFFF);
+  background-color: var(--tbi-surface, #FBF9F5);
   color: var(--tbi-text, #0F172A);
   background-image:
-    radial-gradient(circle at 10% 15%, color-mix(in srgb, var(--tbi-primary, #141888) 5%, transparent) 0%, transparent 40%),
-    radial-gradient(circle at 90% 35%, color-mix(in srgb, var(--tbi-accent, #5B21B6) 5%, transparent) 0%, transparent 45%),
-    radial-gradient(circle at 50% 85%, color-mix(in srgb, var(--tbi-gold, #C59B27) 6%, transparent) 0%, transparent 50%);
+    radial-gradient(circle at 10% 15%, color-mix(in srgb, var(--tbi-primary, #0B1942) 4%, transparent) 0%, transparent 42%),
+    radial-gradient(circle at 90% 35%, color-mix(in srgb, var(--tbi-gold, #D4AF37) 6%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, color-mix(in srgb, var(--tbi-accent, #5B21B6) 4%, transparent) 0%, transparent 50%);
 }
 
 @keyframes slowSpin {
@@ -88,33 +133,33 @@ body {
 }
 
 .luxury-card {
-  background: color-mix(in srgb, var(--tbi-surface, #FFFFFF) 96%, #FFFFFF);
-  border: 1px solid color-mix(in srgb, var(--tbi-primary, #141888) 14%, transparent);
-  box-shadow: 0 12px 35px -12px color-mix(in srgb, var(--tbi-imperial, #0B0F4C) 8%, transparent);
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  background: color-mix(in srgb, var(--tbi-surface, #FFFFFF) 98%, #FFFFFF);
+  border: 1px solid color-mix(in srgb, var(--tbi-imperial, #0B1942) 11%, rgba(226, 232, 240, 0.9));
+  box-shadow: 0 4px 20px -6px color-mix(in srgb, var(--tbi-imperial, #0B1942) 7%, transparent);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .luxury-card:hover {
-  border-color: color-mix(in srgb, var(--tbi-gold, #C59B27) 55%, transparent);
-  box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--tbi-primary, #141888) 13%, transparent);
+  border-color: color-mix(in srgb, var(--tbi-gold, #D4AF37) 65%, transparent);
+  box-shadow: 0 20px 44px -14px color-mix(in srgb, var(--tbi-imperial, #0B1942) 14%, transparent);
 }
 
 .esoteric-blue-panel {
   background: linear-gradient(
     135deg,
-    var(--tbi-imperial, #0B0F4C) 0%,
-    var(--tbi-primary, #141888) 55%,
+    var(--tbi-imperial, #0B1942) 0%,
+    var(--tbi-primary, #141888) 58%,
     var(--tbi-accent, #3B0764) 100%
   );
-  border: 1px solid color-mix(in srgb, var(--tbi-gold, #C59B27) 45%, transparent);
-  box-shadow: 0 20px 50px -12px color-mix(in srgb, var(--tbi-primary, #141888) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tbi-gold, #D4AF37) 45%, transparent);
+  box-shadow: 0 20px 50px -12px color-mix(in srgb, var(--tbi-primary, #0B1942) 25%, transparent);
 }
 
 .text-luxury-gradient {
   background: linear-gradient(
     135deg,
-    var(--tbi-imperial, #0B0F4C) 0%,
-    var(--tbi-primary, #141888) 50%,
+    var(--tbi-imperial, #0B1942) 0%,
+    var(--tbi-primary, #141888) 55%,
     var(--tbi-accent, #5B21B6) 100%
   );
   -webkit-background-clip: text;
@@ -125,7 +170,8 @@ body {
 [data-tbi-custom-theme="true"] .bg-\[\#141888\] {
   background-color: var(--tbi-primary) !important;
 }
-[data-tbi-custom-theme="true"] .bg-\[\#0B0F4C\] {
+[data-tbi-custom-theme="true"] .bg-\[\#0B0F4C\],
+[data-tbi-custom-theme="true"] .bg-\[\#0B1942\] {
   background-color: var(--tbi-imperial) !important;
 }
 [data-tbi-custom-theme="true"] .bg-\[\#5B21B6\] {
@@ -134,18 +180,21 @@ body {
 [data-tbi-custom-theme="true"] .text-\[\#141888\] {
   color: var(--tbi-primary) !important;
 }
-[data-tbi-custom-theme="true"] .text-\[\#0B0F4C\] {
+[data-tbi-custom-theme="true"] .text-\[\#0B0F4C\],
+[data-tbi-custom-theme="true"] .text-\[\#0B1942\] {
   color: var(--tbi-imperial) !important;
 }
 [data-tbi-custom-theme="true"] .text-\[\#5B21B6\] {
   color: var(--tbi-accent) !important;
 }
-[data-tbi-custom-theme="true"] .text-\[\#C59B27\] {
+[data-tbi-custom-theme="true"] .text-\[\#C59B27\],
+[data-tbi-custom-theme="true"] .text-\[\#D4AF37\] {
   color: var(--tbi-gold) !important;
 }
 [data-tbi-custom-theme="true"] .border-\[\#141888\] {
   border-color: var(--tbi-primary) !important;
 }
-[data-tbi-custom-theme="true"] .border-\[\#C59B27\] {
+[data-tbi-custom-theme="true"] .border-\[\#C59B27\],
+[data-tbi-custom-theme="true"] .border-\[\#D4AF37\] {
   border-color: var(--tbi-gold) !important;
 }

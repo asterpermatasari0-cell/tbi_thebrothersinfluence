@@ -47,53 +47,58 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
   const programName =
     blog.program === 'kesadaran' ? 'Program Kesadaran' : 'Program Online';
 
+  const progressPercent = Math.round(
+    (pdfState.currentPage / Math.max(1, pdfState.totalPages)) * 100
+  );
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="readerBlogTitle"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0B1942]/75 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 sm:my-4">
-        <div className="relative h-44 sm:h-56 bg-slate-900 shrink-0">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200/90 sm:my-4">
+        <div className="relative h-44 sm:h-56 bg-[#0B1942] shrink-0">
           <ResilientImage
             src={blog.image}
             alt={blog.title}
             fallbackLabel="Dokumen PDF TBI"
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F4C]/95 via-[#0B0F4C]/55 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/95 via-[#0B1942]/55 to-transparent" />
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup pembaca PDF"
-            className="absolute top-3 right-3 sm:top-4 sm:right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/95 hover:bg-white text-slate-900 shadow-lg transition cursor-pointer"
+            className="absolute top-3 right-3 sm:top-4 sm:right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/95 hover:bg-white text-[#0B1942] shadow-lg transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
-          <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-6 sm:right-6 text-white">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-serif uppercase tracking-widest text-amber-300 font-bold">
-              <FileText className="w-3.5 h-3.5 shrink-0" />
+          <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-8 sm:right-8 text-white">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-serif uppercase tracking-[0.2em] text-amber-300 font-bold">
+              <FileText className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
               <span>
-                {programName} · Dokumen PDF ({pdfState.documentCode}) · Halaman{' '}
+                {programName} · {pdfState.documentCode} · Halaman{' '}
                 {pdfState.currentPage} dari {pdfState.totalPages}
               </span>
             </div>
             <h2
               id="readerBlogTitle"
-              className="font-serif text-lg sm:text-3xl font-bold mt-1 leading-snug"
+              className="font-serif text-xl sm:text-3xl font-bold mt-1.5 leading-snug"
+              style={{ textWrap: 'balance' }}
             >
               {blog.title}
             </h2>
-            <p className="text-[11px] sm:text-xs text-slate-200 mt-1">
-              Oleh {blog.author} · {blog.date} · Halaman 1–{pdfState.totalPages} PDF
+            <p className="text-xs text-slate-200 mt-1.5">
+              Oleh {blog.author} · {blog.date} · Arsip Halaman 1–{pdfState.totalPages}
             </p>
           </div>
         </div>
 
-        <div className="p-4 sm:p-10">
+        <div className="p-5 sm:p-10">
           {/* PDF Toolbar: Quick Page Jump (1..100), Direct Input, Print as PDF */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200/80">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
               {quickPages.map((pNum) => {
                 const active = pNum === pdfState.currentPage;
@@ -102,10 +107,10 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
                     key={pNum}
                     type="button"
                     onClick={() => setPdfPage(pNum)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-[#141888] text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50'
+                        : 'bg-[#FBF9F5] border border-slate-200 text-slate-700 hover:border-[#0B1942]'
                     }`}
                   >
                     Hal. {pNum}
@@ -135,28 +140,28 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
                     );
                   }
                 }}
-                className="w-16 min-h-[38px] px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 text-center tabular-nums"
+                className="w-16 min-h-[36px] px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 text-center tabular-nums"
               />
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#FBF9F5] border border-slate-200 hover:border-[#0B1942] text-[#0B1942] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
               >
-                <Printer className="w-3.5 h-3.5 text-[#141888]" />
+                <Printer className="w-3.5 h-3.5 text-amber-700" />
                 <span>Simpan PDF</span>
               </button>
             </div>
           </div>
 
           {/* PDF Page Sheet */}
-          <div className="p-4 sm:p-8 rounded-2xl bg-slate-50 border border-slate-200 shadow-inner">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200 text-xs">
-              <span className="font-serif font-bold uppercase tracking-wider text-[#141888]">
+          <div className="p-5 sm:p-10 rounded-2xl bg-[#FBF9F5] border border-slate-200/80 shadow-xs space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200/80 text-xs">
+              <span className="font-serif font-bold uppercase tracking-[0.18em] text-[#0B1942]">
                 {pdfState.heading}
               </span>
               <span
-                className={`font-bold flex items-center gap-1 ${
-                  blog.readByMember ? 'text-emerald-600' : 'text-[#5B21B6]'
+                className={`font-semibold flex items-center gap-1.5 ${
+                  blog.readByMember ? 'text-emerald-700' : 'text-amber-800'
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -170,14 +175,18 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
 
             <div
               style={getFormattingInlineStyle(blog.formatting)}
-              className="tbi-reading-prose text-slate-800 text-base space-y-4 max-w-2xl mx-auto min-h-[160px]"
+              className="tbi-reading-prose text-slate-800 text-base sm:text-[17px] space-y-5 max-w-prose mx-auto min-h-[160px]"
             >
               {paragraphs.map((p, index) => (
                 <p
                   key={index}
                   className={
-                    index === 0 && pdfState.currentPage === 1
-                      ? 'first-letter:text-4xl sm:first-letter:text-5xl first-letter:font-serif first-letter:font-bold first-letter:text-[#141888] first-letter:float-left first-letter:mr-3 first-letter:mt-1'
+                    index === 0 &&
+                    pdfState.currentPage === 1 &&
+                    (!blog.formatting ||
+                      blog.formatting.align === 'left' ||
+                      blog.formatting.align === 'justify')
+                      ? 'tbi-editorial-dropcap'
                       : ''
                   }
                 >
@@ -187,52 +196,62 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
             </div>
           </div>
 
-          <div className="sticky bottom-0 bg-white/95 backdrop-blur-xs mt-6 pt-4 pb-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-            {hasPrev ? (
-              <button
-                type="button"
-                onClick={() => setPdfPage((prev) => Math.max(1, prev - 1))}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>Halaman Sebelumnya ({pdfState.currentPage - 1})</span>
-              </button>
-            ) : (
-              <span className="text-xs text-slate-500 font-serif">
-                Halaman 1 dari {pdfState.totalPages}
-              </span>
-            )}
+          {/* Minimalist Navy & Gold Pagination Bar */}
+          <div className="sticky bottom-0 bg-white/95 backdrop-blur-md mt-6 pt-4 pb-2 border-t border-slate-200/80 space-y-3">
+            <div className="w-full h-1 rounded-full bg-slate-200/80 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
 
-            <div className="flex flex-wrap items-center gap-2 ml-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  onMarkAsRead(blog.id);
-                  onClose();
-                }}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Selesai Dibaca</span>
-              </button>
-
-              {hasNext && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              {hasPrev ? (
                 <button
                   type="button"
-                  onClick={() =>
-                    setPdfPage((prev) =>
-                      Math.min(pdfState.totalPages, prev + 1)
-                    )
-                  }
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-xl bg-[#141888] text-white font-bold text-xs hover:bg-[#0B0F4C] transition cursor-pointer"
+                  onClick={() => setPdfPage((prev) => Math.max(1, prev - 1))}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#0B1942] text-[#0B1942] text-xs font-bold cursor-pointer transition"
                 >
-                  <span>
-                    Halaman Selanjutnya ({pdfState.currentPage + 1} /{' '}
-                    {pdfState.totalPages})
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-amber-300" />
+                  <ChevronLeft className="w-4 h-4 text-[#D4AF37]" />
+                  <span>Halaman Sebelumnya ({pdfState.currentPage - 1})</span>
                 </button>
+              ) : (
+                <span className="text-xs text-[#0B1942] font-serif font-bold tabular-nums">
+                  Halaman {pdfState.currentPage} dari {pdfState.totalPages}
+                </span>
               )}
+
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMarkAsRead(blog.id);
+                    onClose();
+                  }}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Selesai Dibaca</span>
+                </button>
+
+                {hasNext && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPdfPage((prev) =>
+                        Math.min(pdfState.totalPages, prev + 1)
+                      )
+                    }
+                    className="min-h-[42px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-white border border-[#D4AF37]/40 font-bold text-xs transition cursor-pointer shadow-xs"
+                  >
+                    <span>
+                      Halaman Selanjutnya ({pdfState.currentPage + 1} /{' '}
+                      {pdfState.totalPages})
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
