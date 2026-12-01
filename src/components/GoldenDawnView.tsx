@@ -32,10 +32,14 @@ import {
   getResolvedGoldenDawnVideoItem,
   getVisibleGoldenDawnVideoEpisodes,
   getGoldenDawnBlogPdfPageContent,
+  getGoldenDawnItemPagesList,
+  getGoldenDawnVideoPagesList,
+  getEnergiEmasPagesList,
   TextFormattingConfig,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
+import { SanctumPaginationBar } from './SanctumPaginationBar';
 
 interface GoldenDawnViewProps {
   activeSubmenu: GoldenDawnSubmenuId;
@@ -91,6 +95,11 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
 
   // Energi Emas filter state
   const [selectedEnergiPillarId, setSelectedEnergiPillarId] = useState<'all' | string>('all');
+
+  // Inline multi-page card state
+  const [gdCardPageMap, setGdCardPageMap] = useState<Record<number, number>>({});
+  const [videoDescPage, setVideoDescPage] = useState<number>(1);
+  const [eeCardPageMap, setEeCardPageMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!selectedBlogModal) return;
@@ -186,6 +195,7 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
     const targetEp = idx >= 0 ? ep : visibleVideoEpisodes[0] || 1;
     const targetIdx = Math.max(0, visibleVideoEpisodes.indexOf(targetEp));
     setActiveVideoEpisode(targetEp);
+    setVideoDescPage(1);
     setIsPlayingVideo(true);
     setVideoProgress(15);
     setVideoRangePage(Math.floor(targetIdx / 10));
@@ -672,16 +682,38 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                         </h2>
                       </div>
 
-                      <div className="space-y-1 pt-1">
+                      <div className="space-y-2 pt-1">
                         <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500 font-semibold">
                           Deskripsi:
                         </span>
-                        <p
-                          className="text-sm text-slate-600 leading-relaxed"
-                          style={getFormattedTextStyle(textFormat)}
-                        >
-                          {item.description}
-                        </p>
+                        {(() => {
+                          const itemPages = getGoldenDawnItemPagesList(item);
+                          const currentGdPage = Math.min(
+                            Math.max(1, gdCardPageMap[item.id] ?? 1),
+                            itemPages.length
+                          );
+                          return (
+                            <div className="space-y-3">
+                              <p
+                                className="text-sm text-slate-600 leading-relaxed whitespace-pre-line"
+                                style={getFormattedTextStyle(textFormat)}
+                              >
+                                {itemPages[currentGdPage - 1] ?? item.description}
+                              </p>
+                              <SanctumPaginationBar
+                                currentPage={currentGdPage}
+                                totalPages={itemPages.length}
+                                onPageChange={(p) =>
+                                  setGdCardPageMap((prev) => ({
+                                    ...prev,
+                                    [item.id]: p,
+                                  }))
+                                }
+                                compact
+                              />
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -928,16 +960,33 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                 </div>
 
                 {/* DESKRIPSI VIDEO */}
-                <div className="space-y-1.5 pt-1">
+                <div className="space-y-2 pt-1">
                   <div className="text-[11px] font-mono uppercase tracking-widest text-slate-500 font-semibold">
                     Deskripsi Media Video:
                   </div>
-                  <p
-                    className="text-sm text-slate-700 leading-relaxed"
-                    style={getFormattedTextStyle(textFormat)}
-                  >
-                    {currentVideo.description}
-                  </p>
+                  {(() => {
+                    const vidPages = getGoldenDawnVideoPagesList(currentVideo);
+                    const safeVidPage = Math.min(
+                      Math.max(1, videoDescPage),
+                      vidPages.length
+                    );
+                    return (
+                      <div className="space-y-3">
+                        <p
+                          className="text-sm text-slate-700 leading-relaxed whitespace-pre-line"
+                          style={getFormattedTextStyle(textFormat)}
+                        >
+                          {vidPages[safeVidPage - 1] ?? currentVideo.description}
+                        </p>
+                        <SanctumPaginationBar
+                          currentPage={safeVidPage}
+                          totalPages={vidPages.length}
+                          onPageChange={setVideoDescPage}
+                          compact
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Intisari Konsep Video */}
@@ -1207,12 +1256,34 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                       <p className="text-sm font-medium text-indigo-950 mt-1">{pillar.subtitle}</p>
                     </div>
 
-                    <p
-                      className="text-sm sm:text-base text-slate-700 leading-relaxed"
-                      style={getFormattedTextStyle(textFormat)}
-                    >
-                      {pillar.description}
-                    </p>
+                    {(() => {
+                      const eePages = getEnergiEmasPagesList(pillar);
+                      const safeEePage = Math.min(
+                        Math.max(1, eeCardPageMap[pillar.id] ?? 1),
+                        eePages.length
+                      );
+                      return (
+                        <div className="space-y-3">
+                          <p
+                            className="text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line"
+                            style={getFormattedTextStyle(textFormat)}
+                          >
+                            {eePages[safeEePage - 1] ?? pillar.description}
+                          </p>
+                          <SanctumPaginationBar
+                            currentPage={safeEePage}
+                            totalPages={eePages.length}
+                            onPageChange={(p) =>
+                              setEeCardPageMap((prev) => ({
+                                ...prev,
+                                [pillar.id]: p,
+                              }))
+                            }
+                            compact
+                          />
+                        </div>
+                      );
+                    })()}
 
                     <div className="p-4 rounded-xl bg-[#FAF9F5] border border-slate-200 space-y-2.5">
                       <div className="text-xs font-mono uppercase tracking-wider text-slate-800 font-semibold flex items-center gap-1.5">
@@ -1325,7 +1396,13 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                   {/* Quick Jump Bar + Direct Numeric Page Input (Halaman 1 dari 100) */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-100/80 px-3.5 sm:px-4 py-3 rounded-xl border border-slate-200">
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                      {[1, 2, 3, 10, 25, 50, 75, 100].map((p) => (
+                      {Array.from(
+                        new Set(
+                          [1, 2, 3, 10, 25, 50, 75, pdfData.totalPages].filter(
+                            (p) => p <= pdfData.totalPages
+                          )
+                        )
+                      ).map((p) => (
                         <button
                           key={p}
                           type="button"
@@ -1401,7 +1478,7 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-slate-800 cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        Sebelumnya
+                        Halaman Sebelumnya
                       </button>
 
                       <button
@@ -1412,7 +1489,7 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                         }
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E1B4B] hover:bg-indigo-900 disabled:opacity-40 text-xs font-semibold text-amber-300 cursor-pointer"
                       >
-                        Selanjutnya ({Math.min(pdfData.totalPages, pdfData.currentPage + 1)}/
+                        Halaman Selanjutnya ({Math.min(pdfData.totalPages, pdfData.currentPage + 1)}/
                         {pdfData.totalPages})
                         <ChevronRight className="w-4 h-4" />
                       </button>

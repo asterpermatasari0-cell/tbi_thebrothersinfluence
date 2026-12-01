@@ -66,6 +66,7 @@ import {
   applyQuickStylePreset,
   getFormattingInlineStyle,
   getBlogPagesList,
+  getSectionPagesList,
   SystemAppearanceConfig,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
@@ -77,6 +78,7 @@ import { FounderDonaturPanel } from './founder/FounderDonaturPanel';
 import { FounderAppearancePanel } from './founder/FounderAppearancePanel';
 import { FounderContentManagerPanel } from './founder/FounderContentManagerPanel';
 import { FounderMemberInvitePanel } from './founder/FounderMemberInvitePanel';
+import { MultiPageEditor } from './founder/MultiPageEditor';
 
 interface FounderAdminViewProps {
   activeTab: FounderAdminTab;
@@ -90,6 +92,7 @@ interface FounderAdminViewProps {
       title: string;
       image: string;
       desc: string;
+      pages?: string[];
       formatting: TextFormattingConfig;
     }
   ) => void;
@@ -132,6 +135,7 @@ interface FounderAdminViewProps {
       accession: string;
       image: string;
       summary: string;
+      pages?: string[];
       axioms: string[];
       chapters: CodexVolume['chapters'];
       memberGuide: string;
@@ -144,6 +148,7 @@ interface FounderAdminViewProps {
     author: string;
     image: string;
     content: string;
+    pages?: string[];
   }) => void;
   onDeleteCodexBlog: (id: number) => void;
   kapsulFeatures: KapsulWaktuFeatureDoc[];
@@ -161,6 +166,7 @@ interface FounderAdminViewProps {
     pdfDocumentCode: string;
     pdfTotalPages: number;
     pdfOpeningPages: string[];
+    pages?: string[];
     isConceptualBlog?: boolean;
   }) => void;
   onDeleteKapsulFeature: (id: string) => void;
@@ -213,6 +219,7 @@ interface FounderAdminViewProps {
     category: string;
     thumbnail: string;
     keyTakeaways: string[];
+    pages?: string[];
   }) => void;
   onDeleteVideoEpisode: (episodeNumber: number) => void;
   onUpsertEnergiEmasPillar: (payload: {
@@ -221,9 +228,11 @@ interface FounderAdminViewProps {
     subtitle: string;
     image: string;
     description: string;
+    pages?: string[];
     corePrinciples: string[];
     blogTitle: string;
     blogDescription: string;
+    blogPages?: string[];
     blogAuthor: string;
   }) => void;
   onDeleteEnergiEmasPillar: (id: string) => void;
@@ -239,6 +248,7 @@ interface FounderAdminViewProps {
     endowmentYear: string;
     legacyContribution: string;
     biography: string;
+    pages?: string[];
     motto: string;
     milestones: string[];
     portrait: string;
@@ -256,6 +266,7 @@ interface FounderAdminViewProps {
     restorationHistory: string[];
     coverImage: string;
     pages: string[];
+    pdfTotalPages?: number;
   }) => void;
   onDeleteManuscriptDonor: (id: number) => void;
   onUpdateClosingTribute: (patch: Partial<ClosingTributeData>) => void;
@@ -345,7 +356,9 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
   const [cmsPreviewUrl, setCmsPreviewUrl] = useState(
     sectionData[selectedPillar].image
   );
-  const [cmsDesc, setCmsDesc] = useState(sectionData[selectedPillar].desc);
+  const [cmsPages, setCmsPages] = useState<string[]>(() =>
+    getSectionPagesList(sectionData[selectedPillar])
+  );
   const [cmsFormatting, setCmsFormatting] = useState<TextFormattingConfig>(
     sectionData[selectedPillar].formatting ?? { ...DEFAULT_TEXT_FORMATTING }
   );
@@ -369,7 +382,7 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
     setCmsTitle(data.title);
     setCmsImage(data.image);
     setCmsPreviewUrl(data.image);
-    setCmsDesc(data.desc);
+    setCmsPages(getSectionPagesList(data));
     setCmsFormatting(data.formatting ?? { ...DEFAULT_TEXT_FORMATTING });
   }, [selectedPillar, sectionData]);
 
@@ -413,7 +426,7 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
 
   const handleApplyCase = (mode: CaseTransformOption) => {
     if (formatTarget === 'pilar') {
-      setCmsDesc((prev) => transformTextCase(prev, mode));
+      setCmsPages((prev) => prev.map((p) => transformTextCase(p, mode)));
     } else {
       setBlogContent((prev) => transformTextCase(prev, mode));
     }
@@ -442,7 +455,8 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
     onSaveSection(selectedPillar, {
       title: cmsTitle,
       image: cmsImage,
-      desc: cmsDesc,
+      desc: cmsPages[0] || '',
+      pages: cmsPages,
       formatting: cmsFormatting,
     });
   };
@@ -797,7 +811,10 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
               image: p.image,
               author: p.author,
               blog: p.blog,
-              nextPages: [...DEFAULT_TWO_NEXT_PAGES],
+              nextPages:
+                p.nextPages && p.nextPages.length > 0
+                  ? p.nextPages
+                  : [...DEFAULT_TWO_NEXT_PAGES],
               formatting: { ...DEFAULT_TEXT_FORMATTING },
             })
           }
@@ -1377,26 +1394,25 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="cmsDescInput"
-                    className="block text-xs font-bold uppercase tracking-wider text-slate-700"
-                  >
-                    Deskripsi Lengkap
-                  </label>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Tipografi Aktif Pilar
+                  </span>
                   <span className="text-[11px] text-slate-500">
                     Format: {cmsFormatting.stylePreset} · {cmsFormatting.fontSize}pt ·{' '}
                     {cmsFormatting.align}
                   </span>
                 </div>
-                <textarea
-                  id="cmsDescInput"
+                <MultiPageEditor
+                  textareaId="cmsDescInput"
+                  label="Deskripsi Lengkap Pilar (Multi-Halaman)"
+                  helperText="Gunakan + Tambah Halaman Selanjutnya untuk menambah halaman bacaan pada pilar Beranda."
+                  pages={cmsPages}
+                  onChange={setCmsPages}
                   rows={5}
+                  placeholder="Tuliskan deskripsi pilar Beranda..."
+                  textareaStyle={getFormattingInlineStyle(cmsFormatting)}
+                  onTextareaFocus={() => setFormatTarget('pilar')}
                   required
-                  value={cmsDesc}
-                  onFocus={() => setFormatTarget('pilar')}
-                  onChange={(e) => setCmsDesc(e.target.value)}
-                  style={getFormattingInlineStyle(cmsFormatting)}
-                  className="w-full bg-slate-50 border border-slate-300 focus:border-[#141888] rounded-xl px-4 py-2.5 text-slate-900 focus:outline-none"
                 />
               </div>
 
@@ -1617,10 +1633,9 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                   <button
                     type="button"
                     onClick={handleAddNextPage}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141888] text-white text-xs font-bold hover:bg-[#0B0F4C] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#141888] text-white text-xs font-bold hover:bg-[#0B0F4C] transition cursor-pointer"
                   >
-                    <PlusCircle className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Tambah Halaman Selanjutnya</span>
+                    <span>+ Tambah Halaman Selanjutnya</span>
                   </button>
                 </div>
 

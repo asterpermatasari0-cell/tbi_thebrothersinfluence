@@ -22,9 +22,11 @@ import {
   getPdfPageContent,
   filterLibraryBooks,
   getFormattingInlineStyle,
+  getSectionPagesList,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
+import { SanctumPaginationBar } from './SanctumPaginationBar';
 
 interface PublicSanctumViewProps {
   sectionData: SectionDataMap;
@@ -71,6 +73,16 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
     {}
   );
 
+  // Per-pillar active page (1..N) for Beranda sections
+  const [pillarPageMap, setPillarPageMap] = useState<Record<PillarKey, number>>(
+    {
+      profil: 1,
+      online: 1,
+      kesadaran: 1,
+      visimisi: 1,
+    }
+  );
+
   const [bookSearch, setBookSearch] = useState('');
   const [selectedBookCategory, setSelectedBookCategory] = useState('Semua');
 
@@ -115,6 +127,24 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
     setCardPdfPageMap((prev) => ({
       ...prev,
       [blogId]: pdfPageNumber,
+    }));
+  };
+
+  const getPillarPageState = (key: PillarKey) => {
+    const pages = getSectionPagesList(sectionData[key]);
+    const total = Math.max(1, pages.length);
+    const current = Math.min(Math.max(1, pillarPageMap[key] ?? 1), total);
+    return {
+      current,
+      total,
+      text: pages[current - 1] ?? sectionData[key].desc,
+    };
+  };
+
+  const setPillarPage = (key: PillarKey, page: number) => {
+    setPillarPageMap((prev) => ({
+      ...prev,
+      [key]: page,
     }));
   };
 
@@ -256,7 +286,7 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                 }`}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Hal. Sebelumnya</span>
+                <span>Halaman Sebelumnya</span>
               </button>
 
               {pdfState.currentPage < pdfState.totalPages ? (
@@ -268,7 +298,7 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#141888] hover:bg-[#0B0F4C] text-white text-xs font-bold transition cursor-pointer"
                 >
                   <span>
-                    Hal. Selanjutnya ({pdfState.currentPage + 1}/
+                    Halaman Selanjutnya ({pdfState.currentPage + 1}/
                     {pdfState.totalPages})
                   </span>
                   <ChevronRight className="w-3.5 h-3.5 text-amber-300" />
@@ -441,13 +471,28 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                 >
                   {sectionData.profil.title}
                 </h2>
-                <p
-                  id="desc-profil"
-                  style={getFormattingInlineStyle(sectionData.profil.formatting)}
-                  className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl"
-                >
-                  {sectionData.profil.desc}
-                </p>
+                {(() => {
+                  const pState = getPillarPageState('profil');
+                  return (
+                    <div className="space-y-3">
+                      <p
+                        id="desc-profil"
+                        style={getFormattingInlineStyle(
+                          sectionData.profil.formatting
+                        )}
+                        className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl whitespace-pre-line"
+                      >
+                        {pState.text}
+                      </p>
+                      <SanctumPaginationBar
+                        currentPage={pState.current}
+                        totalPages={pState.total}
+                        onPageChange={(page) => setPillarPage('profil', page)}
+                        compact
+                      />
+                    </div>
+                  );
+                })()}
 
                 <div className="pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
                   <span className="text-[#141888] font-semibold">
@@ -530,15 +575,28 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                   >
                     {sectionData.online.title}
                   </h2>
-                  <p
-                    id="desc-online"
-                    style={getFormattingInlineStyle(
-                      sectionData.online.formatting
-                    )}
-                    className="text-slate-600 text-sm sm:text-base leading-relaxed"
-                  >
-                    {sectionData.online.desc}
-                  </p>
+                  {(() => {
+                    const pState = getPillarPageState('online');
+                    return (
+                      <div className="space-y-3">
+                        <p
+                          id="desc-online"
+                          style={getFormattingInlineStyle(
+                            sectionData.online.formatting
+                          )}
+                          className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line"
+                        >
+                          {pState.text}
+                        </p>
+                        <SanctumPaginationBar
+                          currentPage={pState.current}
+                          totalPages={pState.total}
+                          onPageChange={(page) => setPillarPage('online', page)}
+                          compact
+                        />
+                      </div>
+                    );
+                  })()}
                   <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
                     <div className="relative">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -655,15 +713,30 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                   >
                     {sectionData.kesadaran.title}
                   </h2>
-                  <p
-                    id="desc-kesadaran"
-                    style={getFormattingInlineStyle(
-                      sectionData.kesadaran.formatting
-                    )}
-                    className="text-slate-600 text-sm sm:text-base leading-relaxed"
-                  >
-                    {sectionData.kesadaran.desc}
-                  </p>
+                  {(() => {
+                    const pState = getPillarPageState('kesadaran');
+                    return (
+                      <div className="space-y-3">
+                        <p
+                          id="desc-kesadaran"
+                          style={getFormattingInlineStyle(
+                            sectionData.kesadaran.formatting
+                          )}
+                          className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line"
+                        >
+                          {pState.text}
+                        </p>
+                        <SanctumPaginationBar
+                          currentPage={pState.current}
+                          totalPages={pState.total}
+                          onPageChange={(page) =>
+                            setPillarPage('kesadaran', page)
+                          }
+                          compact
+                        />
+                      </div>
+                    );
+                  })()}
                   <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
                     <div className="relative">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -759,15 +832,28 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                 >
                   {sectionData.visimisi.title}
                 </h2>
-                <p
-                  id="desc-visimisi"
-                  style={getFormattingInlineStyle(
-                    sectionData.visimisi.formatting
-                  )}
-                  className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl"
-                >
-                  {sectionData.visimisi.desc}
-                </p>
+                {(() => {
+                  const pState = getPillarPageState('visimisi');
+                  return (
+                    <div className="space-y-3">
+                      <p
+                        id="desc-visimisi"
+                        style={getFormattingInlineStyle(
+                          sectionData.visimisi.formatting
+                        )}
+                        className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl whitespace-pre-line"
+                      >
+                        {pState.text}
+                      </p>
+                      <SanctumPaginationBar
+                        currentPage={pState.current}
+                        totalPages={pState.total}
+                        onPageChange={(page) => setPillarPage('visimisi', page)}
+                        compact
+                      />
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-200/80">
                   <div>

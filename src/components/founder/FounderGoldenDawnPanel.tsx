@@ -14,9 +14,13 @@ import {
   GoldenDawnEnergiEmasPillar,
   GoldenDawnSubmenuId,
   GoldenDawnVideoRegistry,
+  getEnergiEmasPagesList,
+  getGoldenDawnItemPagesList,
+  getGoldenDawnVideoPagesList,
   getVisibleGoldenDawnVideoEpisodes,
 } from '../../utils/sanctumLogic';
 import { ResilientImage } from '../ResilientImage';
+import { MultiPageEditor } from './MultiPageEditor';
 
 interface FounderGoldenDawnPanelProps {
   goldenDawnItems: GoldenDawnConceptBlogItem[];
@@ -38,6 +42,7 @@ interface FounderGoldenDawnPanelProps {
     episodeNumber?: number | null;
     title: string;
     description: string;
+    pages?: string[];
     duration: string;
     category: string;
     thumbnail: string;
@@ -50,10 +55,12 @@ interface FounderGoldenDawnPanelProps {
     subtitle: string;
     image: string;
     description: string;
+    pages?: string[];
     corePrinciples: string[];
     blogTitle: string;
     blogDescription: string;
     blogAuthor: string;
+    blogPages?: string[];
   }) => void;
   onDeleteEnergiEmasPillar: (id: string) => void;
   onOpenPublicGoldenDawn: (submenuId: GoldenDawnSubmenuId) => void;
@@ -81,7 +88,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
   const [gdTitle, setGdTitle] = useState('');
   const [gdAuthor, setGdAuthor] = useState('Dewan Pendiri TBI');
   const [gdDesc, setGdDesc] = useState('');
-  const [gdPageOne, setGdPageOne] = useState('');
+  const [gdPages, setGdPages] = useState<string[]>(['']);
 
   // 2. Media Video state
   const visibleVideos = useMemo(
@@ -94,7 +101,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
   const [vidCategory, setVidCategory] = useState('Seri I · Fondasi Apa Itu Golden Dawn');
   const [vidDuration, setVidDuration] = useState('16:00');
   const [vidThumb, setVidThumb] = useState<string>(ASSET_IMAGES.kesadaran);
-  const [vidDesc, setVidDesc] = useState('');
+  const [vidPages, setVidPages] = useState<string[]>(['']);
   const [vidTakeawaysText, setVidTakeawaysText] = useState('');
 
   // 3. Energi Emas state
@@ -102,14 +109,15 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
   const [eeTitle, setEeTitle] = useState('');
   const [eeSubtitle, setEeSubtitle] = useState('');
   const [eeImage, setEeImage] = useState<string>(ASSET_IMAGES.blogCosmos);
-  const [eeDesc, setEeDesc] = useState('');
+  const [eePages, setEePages] = useState<string[]>(['']);
   const [eePrinciplesText, setEePrinciplesText] = useState('');
   const [eeBlogTitle, setEeBlogTitle] = useState('');
-  const [eeBlogDesc, setEeBlogDesc] = useState('');
+  const [eeBlogPages, setEeBlogPages] = useState<string[]>(['']);
   const [eeBlogAuthor, setEeBlogAuthor] = useState('Dewan Pendiri TBI');
 
   const handleSaveGd = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedPages = gdPages.map((p) => p.trim()).filter(Boolean);
     onUpsertGoldenDawnItem({
       editId: editGdId,
       code: gdCode,
@@ -118,23 +126,25 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
       title: gdTitle,
       description: gdDesc,
       author: gdAuthor,
-      pages: gdPageOne.trim() ? [gdPageOne.trim()] : [],
-      pdfTotalPages: 100,
+      pages: cleanedPages,
+      pdfTotalPages: Math.max(100, cleanedPages.length),
     });
     if (gdTitle.trim() && gdDesc.trim()) {
       setEditGdId(null);
       setGdTitle('');
       setGdDesc('');
-      setGdPageOne('');
+      setGdPages(['']);
     }
   };
 
   const handleSaveVideo = (e: React.FormEvent) => {
     e.preventDefault();
+    const firstDesc = (vidPages[0] || '').trim();
     onUpsertVideoItem({
       episodeNumber: editEpNumber,
       title: vidTitle,
-      description: vidDesc,
+      description: firstDesc,
+      pages: vidPages,
       duration: vidDuration,
       category: vidCategory,
       thumbnail: vidThumb,
@@ -143,38 +153,42 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
         .map((s) => s.trim())
         .filter(Boolean),
     });
-    if (vidTitle.trim() && vidDesc.trim()) {
+    if (vidTitle.trim() && firstDesc) {
       setEditEpNumber(null);
       setVidTitle('');
-      setVidDesc('');
+      setVidPages(['']);
       setVidTakeawaysText('');
     }
   };
 
   const handleSaveEnergi = (e: React.FormEvent) => {
     e.preventDefault();
+    const firstDesc = (eePages[0] || '').trim();
+    const firstBlogDesc = (eeBlogPages[0] || '').trim();
     onUpsertEnergiEmasPillar({
       editId: editEnergiId,
       title: eeTitle,
       subtitle: eeSubtitle,
       image: eeImage,
-      description: eeDesc,
+      description: firstDesc,
+      pages: eePages,
       corePrinciples: eePrinciplesText
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
       blogTitle: eeBlogTitle,
-      blogDescription: eeBlogDesc,
+      blogDescription: firstBlogDesc,
       blogAuthor: eeBlogAuthor,
+      blogPages: eeBlogPages,
     });
-    if (eeTitle.trim() && eeDesc.trim()) {
+    if (eeTitle.trim() && firstDesc) {
       setEditEnergiId(null);
       setEeTitle('');
       setEeSubtitle('');
-      setEeDesc('');
+      setEePages(['']);
       setEePrinciplesText('');
       setEeBlogTitle('');
-      setEeBlogDesc('');
+      setEeBlogPages(['']);
     }
   };
 
@@ -353,18 +367,15 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="gd-item-p1" className="block text-xs font-bold text-slate-700 mb-1">
-                Isi Halaman PDF 1 dari 100 (Opsional)
-              </label>
-              <textarea
-                id="gd-item-p1"
-                rows={2}
-                value={gdPageOne}
-                onChange={(e) => setGdPageOne(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="gd-item-p1"
+              theme="amber"
+              label="Isi Halaman PDF Materi Konsep Blog (Multi-Halaman)"
+              pages={gdPages}
+              onChange={setGdPages}
+              rows={4}
+              placeholder="Tuliskan isi Halaman 1 dari 100 Materi Konsep Blog..."
+            />
             <div className="flex items-center justify-end gap-2">
               {editGdId !== null && (
                 <button
@@ -373,6 +384,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                     setEditGdId(null);
                     setGdTitle('');
                     setGdDesc('');
+                    setGdPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -406,7 +418,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-amber-800">
-                      {item.code} · {item.author}
+                      {item.code} · {item.author} · {getGoldenDawnItemPagesList(item).length} Hal
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {item.title}
@@ -424,7 +436,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                       setGdTitle(item.title);
                       setGdAuthor(item.author);
                       setGdDesc(item.description);
-                      setGdPageOne(item.pages[0] || '');
+                      setGdPages(getGoldenDawnItemPagesList(item));
                     }}
                     aria-label={`Edit golden dawn ${item.title}`}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
@@ -512,19 +524,16 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
             </div>
-            <div>
-              <label htmlFor="vid-desc" className="block text-xs font-bold text-slate-700 mb-1">
-                Deskripsi Video
-              </label>
-              <textarea
-                id="vid-desc"
-                rows={3}
-                required
-                value={vidDesc}
-                onChange={(e) => setVidDesc(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="vid-desc"
+              theme="amber"
+              label="Deskripsi & Catatan Episode Video (Multi-Halaman)"
+              pages={vidPages}
+              onChange={setVidPages}
+              rows={4}
+              placeholder="Uraian episode Media Video dan catatan pendalaman..."
+              required
+            />
             <div>
               <label htmlFor="vid-takeaways" className="block text-xs font-bold text-slate-700 mb-1">
                 Poin Inti (1 baris = 1 poin)
@@ -544,7 +553,8 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                   onClick={() => {
                     setEditEpNumber(null);
                     setVidTitle('');
-                    setVidDesc('');
+                    setVidPages(['']);
+                    setVidTakeawaysText('');
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -598,7 +608,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                         setVidCategory(vid.category);
                         setVidDuration(vid.duration);
                         setVidThumb(vid.thumbnail);
-                        setVidDesc(vid.description);
+                        setVidPages(getGoldenDawnVideoPagesList(vid));
                         setVidTakeawaysText(vid.keyTakeaways.join('\n'));
                       }}
                       aria-label={`Edit video episode ${vid.episodeNumber}`}
@@ -671,19 +681,16 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
             </div>
-            <div>
-              <label htmlFor="ee-desc" className="block text-xs font-bold text-slate-700 mb-1">
-                Uraian Pilar
-              </label>
-              <textarea
-                id="ee-desc"
-                rows={3}
-                required
-                value={eeDesc}
-                onChange={(e) => setEeDesc(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="ee-desc"
+              theme="amber"
+              label="Uraian Pilar Energi Emas (Multi-Halaman)"
+              pages={eePages}
+              onChange={setEePages}
+              rows={4}
+              placeholder="Uraian mendalam pilar Energi Emas..."
+              required
+            />
             <div>
               <label htmlFor="ee-principles" className="block text-xs font-bold text-slate-700 mb-1">
                 Prinsip Inti (1 baris = 1 poin)
@@ -696,6 +703,42 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="ee-blog-title" className="block text-xs font-bold text-slate-700 mb-1">
+                  Judul Konsep Blog Pilar
+                </label>
+                <input
+                  id="ee-blog-title"
+                  type="text"
+                  value={eeBlogTitle}
+                  onChange={(e) => setEeBlogTitle(e.target.value)}
+                  placeholder="Opsional..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label htmlFor="ee-blog-author" className="block text-xs font-bold text-slate-700 mb-1">
+                  Penulis Konsep Blog
+                </label>
+                <input
+                  id="ee-blog-author"
+                  type="text"
+                  value={eeBlogAuthor}
+                  onChange={(e) => setEeBlogAuthor(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
+            </div>
+            <MultiPageEditor
+              textareaId="ee-blog-pages"
+              theme="amber"
+              label="Halaman Konsep Blog Pilar Energi Emas"
+              pages={eeBlogPages}
+              onChange={setEeBlogPages}
+              rows={3}
+              placeholder="Isi Halaman 1 dari 100 Konsep Blog pilar ini..."
+            />
             <div className="flex items-center justify-end gap-2">
               {editEnergiId && (
                 <button
@@ -703,7 +746,11 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                   onClick={() => {
                     setEditEnergiId(null);
                     setEeTitle('');
-                    setEeDesc('');
+                    setEeSubtitle('');
+                    setEePages(['']);
+                    setEePrinciplesText('');
+                    setEeBlogTitle('');
+                    setEeBlogPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -728,7 +775,7 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-amber-800">
-                    {pillar.orderLabel} · {pillar.code}
+                    {pillar.orderLabel} · {pillar.code} · {getEnergiEmasPagesList(pillar).length} Hal
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">
                     {pillar.title}
@@ -745,10 +792,10 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                       setEeTitle(pillar.title);
                       setEeSubtitle(pillar.subtitle);
                       setEeImage(pillar.image);
-                      setEeDesc(pillar.description);
+                      setEePages(getEnergiEmasPagesList(pillar));
                       setEePrinciplesText(pillar.corePrinciples.join('\n'));
                       setEeBlogTitle(pillar.blogItem.title);
-                      setEeBlogDesc(pillar.blogItem.description);
+                      setEeBlogPages(getGoldenDawnItemPagesList(pillar.blogItem));
                       setEeBlogAuthor(pillar.blogItem.author);
                     }}
                     aria-label={`Edit energi emas ${pillar.title}`}

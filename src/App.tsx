@@ -986,6 +986,7 @@ export default function App() {
       title: string;
       image: string;
       desc: string;
+      pages?: string[];
       formatting?: TextFormattingConfig;
     }
   ) => {
@@ -1098,6 +1099,7 @@ export default function App() {
       accession: string;
       image: string;
       summary: string;
+      pages?: string[];
       axioms: string[];
       chapters: CodexVolume['chapters'];
       memberGuide: string;
@@ -1119,6 +1121,7 @@ export default function App() {
     author: string;
     image: string;
     content: string;
+    pages?: string[];
   }) => {
     const res = upsertCodexBlogEntry(codexBlogs, payload, getTodayIndonesian());
     if (!res.ok) {
@@ -1150,6 +1153,7 @@ export default function App() {
     pdfDocumentCode: string;
     pdfTotalPages: number;
     pdfOpeningPages: string[];
+    pages?: string[];
     isConceptualBlog?: boolean;
   }) => {
     const res = upsertKapsulFeature(kapsulFeatures, payload);
@@ -1275,6 +1279,7 @@ export default function App() {
     category: string;
     thumbnail: string;
     keyTakeaways: string[];
+    pages?: string[];
   }) => {
     const res = upsertGoldenDawnVideoItem(videoRegistry, payload);
     if (!res.ok) {
@@ -1302,9 +1307,11 @@ export default function App() {
     subtitle: string;
     image: string;
     description: string;
+    pages?: string[];
     corePrinciples: string[];
     blogTitle: string;
     blogDescription: string;
+    blogPages?: string[];
     blogAuthor: string;
   }) => {
     const res = upsertEnergiEmasPillar(
@@ -1338,6 +1345,7 @@ export default function App() {
     endowmentYear: string;
     legacyContribution: string;
     biography: string;
+    pages?: string[];
     motto: string;
     milestones: string[];
     portrait: string;
@@ -1372,6 +1380,7 @@ export default function App() {
     restorationHistory: string[];
     coverImage: string;
     pages: string[];
+    pdfTotalPages?: number;
   }) => {
     const res = upsertManuscriptDonor(manuscriptDonors, payload);
     if (!res.ok) {

@@ -41,7 +41,9 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
   const paragraphs = pdfState.body.split('\n\n').filter(Boolean);
   const hasNext = pdfState.currentPage < pdfState.totalPages;
   const hasPrev = pdfState.currentPage > 1;
-  const quickPages = [1, 2, 3, 10, 25, 50, 75, pdfState.totalPages];
+  const quickPages = Array.from(
+    new Set([1, 2, 3, 10, 25, 50, 75, pdfState.totalPages].filter((p) => p <= pdfState.totalPages))
+  );
   const programName =
     blog.program === 'kesadaran' ? 'Program Kesadaran' : 'Program Online';
 
@@ -193,7 +195,7 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
                 className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>Sebelumnya ({pdfState.currentPage - 1})</span>
+                <span>Halaman Sebelumnya ({pdfState.currentPage - 1})</span>
               </button>
             ) : (
               <span className="text-xs text-slate-500 font-serif">
@@ -225,7 +227,8 @@ export const BlogReaderModal: React.FC<BlogReaderModalProps> = ({
                   className="min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-xl bg-[#141888] text-white font-bold text-xs hover:bg-[#0B0F4C] transition cursor-pointer"
                 >
                   <span>
-                    Lanjut Hal. {pdfState.currentPage + 1} / {pdfState.totalPages}
+                    Halaman Selanjutnya ({pdfState.currentPage + 1} /{' '}
+                    {pdfState.totalPages})
                   </span>
                   <ChevronRight className="w-4 h-4 text-amber-300" />
                 </button>

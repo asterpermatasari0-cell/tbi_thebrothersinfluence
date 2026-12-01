@@ -5,8 +5,11 @@ import {
   CodexBlogEntry,
   CodexVolume,
   CodexVolumeId,
+  getCodexBlogPagesList,
+  getCodexVolumePagesList,
 } from '../../utils/sanctumLogic';
 import { ResilientImage } from '../ResilientImage';
+import { MultiPageEditor } from './MultiPageEditor';
 
 interface FounderCodexPanelProps {
   codexVolumes: CodexVolume[];
@@ -20,6 +23,7 @@ interface FounderCodexPanelProps {
       accession: string;
       image: string;
       summary: string;
+      pages?: string[];
       axioms: string[];
       chapters: CodexVolume['chapters'];
       memberGuide: string;
@@ -32,6 +36,7 @@ interface FounderCodexPanelProps {
     author: string;
     image: string;
     content: string;
+    pages?: string[];
   }) => void;
   onDeleteCodexBlog: (id: number) => void;
   onOpenPublicCodex: (sectionId: CodexVolumeId | 'rak-blog-codex') => void;
@@ -64,6 +69,9 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
   const [volAccession, setVolAccession] = useState(activeVol.accession);
   const [volImage, setVolImage] = useState(activeVol.image);
   const [volSummary, setVolSummary] = useState(activeVol.summary);
+  const [volPages, setVolPages] = useState<string[]>(() =>
+    getCodexVolumePagesList(activeVol)
+  );
   const [volAxiomsText, setVolAxiomsText] = useState(activeVol.axioms.join('\n'));
   const [volGuide, setVolGuide] = useState(activeVol.memberGuide);
 
@@ -76,6 +84,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
     setVolAccession(v.accession);
     setVolImage(v.image);
     setVolSummary(v.summary);
+    setVolPages(getCodexVolumePagesList(v));
     setVolAxiomsText(v.axioms.join('\n'));
     setVolGuide(v.memberGuide);
   }, [selectedVolId, codexVolumes]);
@@ -85,7 +94,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
   const [blogTitle, setBlogTitle] = useState('');
   const [blogAuthor, setBlogAuthor] = useState('');
   const [blogImage, setBlogImage] = useState<string>(ASSET_IMAGES.blogManuscript);
-  const [blogContent, setBlogContent] = useState('');
+  const [blogPages, setBlogPages] = useState<string[]>(['']);
 
   const handleSaveVolume = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,6 +105,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
       accession: volAccession,
       image: volImage,
       summary: volSummary,
+      pages: volPages,
       axioms: volAxiomsText.split('\n').map((s) => s.trim()).filter(Boolean),
       chapters: activeVol.chapters,
       memberGuide: volGuide,
@@ -108,7 +118,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
     setBlogTitle(entry.title);
     setBlogAuthor(entry.author);
     setBlogImage(entry.image);
-    setBlogContent(entry.content);
+    setBlogPages(getCodexBlogPagesList(entry));
   };
 
   const resetBlogForm = () => {
@@ -117,20 +127,22 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
     setBlogTitle('');
     setBlogAuthor('');
     setBlogImage(ASSET_IMAGES.blogManuscript);
-    setBlogContent('');
+    setBlogPages(['']);
   };
 
   const handleSubmitBlog = (e: React.FormEvent) => {
     e.preventDefault();
+    const firstPage = (blogPages[0] || '').trim();
     onUpsertCodexBlog({
       editId: editingBlogId,
       codexCode: blogCodexCode,
       title: blogTitle,
       author: blogAuthor,
       image: blogImage,
-      content: blogContent,
+      content: firstPage,
+      pages: blogPages,
     });
-    if (blogTitle.trim() && blogAuthor.trim() && blogContent.trim()) {
+    if (blogTitle.trim() && blogAuthor.trim() && firstPage) {
       resetBlogForm();
     }
   };
@@ -291,6 +303,18 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
             />
           </div>
 
+          <MultiPageEditor
+            textareaId="codex-vol-pages"
+            label="Halaman Materi Codex (Multi-Halaman)"
+            helperText="Setiap halaman pada daftar ini tersinkronisasi langsung dengan halaman baca volume Codex terkait."
+            pages={volPages}
+            onChange={setVolPages}
+            rows={4}
+            theme="purple"
+            placeholder="Tuliskan isi halaman materi Codex..."
+            required
+          />
+
           <div>
             <label
               htmlFor="codex-vol-axioms"
@@ -429,23 +453,16 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="cb-content"
-              className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1"
-            >
-              Isi Kajian
-            </label>
-            <textarea
-              id="cb-content"
-              rows={3}
-              required
-              value={blogContent}
-              onChange={(e) => setBlogContent(e.target.value)}
-              placeholder="Uraian kajian dan catatan manuskrip..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-900"
-            />
-          </div>
+          <MultiPageEditor
+            textareaId="cb-content"
+            label="Isi Kajian (Multi-Halaman)"
+            helperText="Gunakan + Tambah Halaman Selanjutnya untuk menambah halaman bacaan pada anotasi Rak Blog Codex."
+            pages={blogPages}
+            onChange={setBlogPages}
+            rows={4}
+            placeholder="Uraian kajian dan catatan manuskrip..."
+            required
+          />
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             {editingBlogId !== null && (
@@ -491,7 +508,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-[#5B21B6]">
-                    {entry.codexCode} · {entry.author}
+                    {entry.codexCode} · {entry.author} · {getCodexBlogPagesList(entry).length} Hal
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">
                     {entry.title}

@@ -30,9 +30,13 @@ import {
   getKapsulPdfPageContent,
   getGaleriSeniBlogPdfPageContent,
   getSephirotBlogPdfPageContent,
+  getKapsulFeaturePagesList,
+  getGaleriPagesList,
+  getSephirotPagesList,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
+import { SanctumPaginationBar } from './SanctumPaginationBar';
 
 interface KapsulWaktuViewProps {
   activeSubmenu: KapsulWaktuSubmenuId;
@@ -79,6 +83,16 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
     useState<SephirotBlogEntry | null>(null);
   const [modalSephirotBlogPage, setModalSephirotBlogPage] = useState<number>(1);
 
+  const [featureCardPageMap, setFeatureCardPageMap] = useState<
+    Record<string, number>
+  >({});
+  const [galeriCardPageMap, setGaleriCardPageMap] = useState<
+    Record<number, number>
+  >({});
+  const [sephirotCardPageMap, setSephirotCardPageMap] = useState<
+    Record<number, number>
+  >({});
+
   useEffect(() => {
     if (!modalFeatureDoc && !modalGaleriBlog && !modalSephirotBlog) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -110,8 +124,12 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
     return pdfPageByFeature[featureId] || 1;
   };
 
-  const setFeaturePdfPage = (featureId: string, page: number) => {
-    const safePage = Math.min(Math.max(1, page), 100);
+  const setFeaturePdfPage = (
+    featureId: string,
+    page: number,
+    maxPages = 100
+  ) => {
+    const safePage = Math.min(Math.max(1, page), Math.max(1, maxPages));
     setPdfPageByFeature((prev) => ({
       ...prev,
       [featureId]: safePage,
@@ -195,14 +213,22 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
         {/* Lompat Halaman PDF */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-serif font-bold uppercase tracking-wider text-slate-500">
-            Lompat Halaman PDF (Halaman 1 dari 100):
+            Lompat Halaman PDF (Halaman 1 dari {pdfContent.totalPages}):
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            {[1, 2, 3, 25, 50, 100].map((pNum) => (
+            {Array.from(
+              new Set(
+                [1, 2, 3, 25, 50, pdfContent.totalPages].filter(
+                  (p) => p <= pdfContent.totalPages
+                )
+              )
+            ).map((pNum) => (
               <button
                 key={pNum}
                 type="button"
-                onClick={() => setFeaturePdfPage(doc.id, pNum)}
+                onClick={() =>
+                  setFeaturePdfPage(doc.id, pNum, pdfContent.totalPages)
+                }
                 className={`px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer tabular-nums ${
                   currentPdfPage === pNum
                     ? 'bg-[#141888] text-white'
@@ -225,7 +251,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               Halaman {pdfContent.currentPage} dari {pdfContent.totalPages} PDF
             </span>
           </div>
-          <p className="tbi-reading-prose text-slate-800">
+          <p className="tbi-reading-prose text-slate-800 whitespace-pre-line">
             {pdfContent.body}
           </p>
           <p className="text-[11px] text-slate-400 font-mono pt-1 border-t border-slate-100">
@@ -238,7 +264,9 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
           <button
             type="button"
             disabled={currentPdfPage <= 1}
-            onClick={() => setFeaturePdfPage(doc.id, currentPdfPage - 1)}
+            onClick={() =>
+              setFeaturePdfPage(doc.id, currentPdfPage - 1, pdfContent.totalPages)
+            }
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
               currentPdfPage <= 1
                 ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
@@ -246,13 +274,15 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             }`}
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Hal. PDF Sebelumnya</span>
+            <span>Halaman Sebelumnya</span>
           </button>
 
           <button
             type="button"
             disabled={currentPdfPage >= pdfContent.totalPages}
-            onClick={() => setFeaturePdfPage(doc.id, currentPdfPage + 1)}
+            onClick={() =>
+              setFeaturePdfPage(doc.id, currentPdfPage + 1, pdfContent.totalPages)
+            }
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
               currentPdfPage >= pdfContent.totalPages
                 ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
@@ -260,8 +290,9 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             }`}
           >
             <span>
-              Hal. PDF Selanjutnya (Halaman{' '}
-              {Math.min(100, currentPdfPage + 1)} dari {pdfContent.totalPages})
+              Halaman Selanjutnya (Halaman{' '}
+              {Math.min(pdfContent.totalPages, currentPdfPage + 1)} dari{' '}
+              {pdfContent.totalPages})
             </span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -385,16 +416,26 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
           <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100 pb-3.5">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-                {[1, 2, 3, 10, 25, 50, 75, 100].map((p) => (
+                {Array.from(
+                  new Set(
+                    [1, 2, 3, 10, 25, 50, 75, pdfContent.totalPages].filter(
+                      (p) => p <= pdfContent.totalPages
+                    )
+                  )
+                ).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => {
                       setModalPdfPage(p);
-                      setFeaturePdfPage(modalFeatureDoc.id, p);
+                      setFeaturePdfPage(
+                        modalFeatureDoc.id,
+                        p,
+                        pdfContent.totalPages
+                      );
                     }}
                     className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
-                      modalPdfPage === p
+                      pdfContent.currentPage === p
                         ? 'bg-[#141888] text-white'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
@@ -415,14 +456,21 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                   id="kapsulModalPageInput"
                   type="number"
                   min={1}
-                  max={100}
-                  value={modalPdfPage}
+                  max={pdfContent.totalPages}
+                  value={pdfContent.currentPage}
                   onChange={(e) => {
                     const val = Number(e.target.value);
                     if (!Number.isNaN(val)) {
-                      const safe = Math.max(1, Math.min(100, val));
+                      const safe = Math.max(
+                        1,
+                        Math.min(pdfContent.totalPages, val)
+                      );
                       setModalPdfPage(safe);
-                      setFeaturePdfPage(modalFeatureDoc.id, safe);
+                      setFeaturePdfPage(
+                        modalFeatureDoc.id,
+                        safe,
+                        pdfContent.totalPages
+                      );
                     }
                   }}
                   className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 text-center tabular-nums"
@@ -443,7 +491,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                   {pdfContent.totalPages}
                 </span>
               </div>
-              <p className="tbi-reading-prose text-slate-800">
+              <p className="tbi-reading-prose text-slate-800 whitespace-pre-line">
                 {pdfContent.body}
               </p>
               <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-200/80">
@@ -455,36 +503,48 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={modalPdfPage <= 1}
+                  disabled={pdfContent.currentPage <= 1}
                   onClick={() => {
-                    const prev = Math.max(1, modalPdfPage - 1);
+                    const prev = Math.max(1, pdfContent.currentPage - 1);
                     setModalPdfPage(prev);
-                    setFeaturePdfPage(modalFeatureDoc.id, prev);
+                    setFeaturePdfPage(
+                      modalFeatureDoc.id,
+                      prev,
+                      pdfContent.totalPages
+                    );
                   }}
                   className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
-                    modalPdfPage <= 1
+                    pdfContent.currentPage <= 1
                       ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                       : 'bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer'
                   }`}
                 >
-                  <ChevronLeft className="w-4 h-4" /> Sebelumnya
+                  <ChevronLeft className="w-4 h-4" /> Halaman Sebelumnya
                 </button>
                 <button
                   type="button"
-                  disabled={modalPdfPage >= 100}
+                  disabled={pdfContent.currentPage >= pdfContent.totalPages}
                   onClick={() => {
-                    const next = Math.min(100, modalPdfPage + 1);
+                    const next = Math.min(
+                      pdfContent.totalPages,
+                      pdfContent.currentPage + 1
+                    );
                     setModalPdfPage(next);
-                    setFeaturePdfPage(modalFeatureDoc.id, next);
+                    setFeaturePdfPage(
+                      modalFeatureDoc.id,
+                      next,
+                      pdfContent.totalPages
+                    );
                   }}
                   className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
-                    modalPdfPage >= 100
+                    pdfContent.currentPage >= pdfContent.totalPages
                       ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                       : 'bg-[#141888] text-white hover:bg-[#0B0F4C] cursor-pointer'
                   }`}
                 >
-                  Selanjutnya (Halaman {Math.min(100, modalPdfPage + 1)} dari{' '}
-                  {pdfContent.totalPages}) <ChevronRight className="w-4 h-4" />
+                  Halaman Selanjutnya (Halaman{' '}
+                  {Math.min(pdfContent.totalPages, pdfContent.currentPage + 1)}{' '}
+                  dari {pdfContent.totalPages}) <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
@@ -718,9 +778,31 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                         {art.title}
                       </h2>
 
-                      <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                        {art.description}
-                      </p>
+                      {(() => {
+                        const artPages = getGaleriPagesList(art);
+                        const currentArtPage = Math.min(
+                          Math.max(1, galeriCardPageMap[art.id] ?? 1),
+                          artPages.length
+                        );
+                        return (
+                          <div className="space-y-3">
+                            <p className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                              {artPages[currentArtPage - 1] ?? art.description}
+                            </p>
+                            <SanctumPaginationBar
+                              currentPage={currentArtPage}
+                              totalPages={artPages.length}
+                              onPageChange={(p) =>
+                                setGaleriCardPageMap((prev) => ({
+                                  ...prev,
+                                  [art.id]: p,
+                                }))
+                              }
+                              compact
+                            />
+                          </div>
+                        );
+                      })()}
 
                       {/* Baris Tombol Utama: Baca Blog -> Buka Blog Halaman PDF Halaman 1 dari 100 */}
                       <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
@@ -807,109 +889,128 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                   </button>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 sm:px-4 py-3">
-                  <span className="text-xs font-serif font-bold text-[#141888]">
-                    Halaman PDF: Halaman {modalGaleriBlogPage} dari{' '}
-                    {modalGaleriBlog.pdfTotalPages}
-                  </span>
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                    {[1, 2, 3, 10, 25, 50, 75, 100].map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setModalGaleriBlogPage(p)}
-                        className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
-                          modalGaleriBlogPage === p
-                            ? 'bg-[#141888] text-white'
-                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        Hal. {p}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 {(() => {
                   const modalPageContent = getGaleriSeniBlogPdfPageContent(
                     modalGaleriBlog,
                     modalGaleriBlogPage
                   );
+                  const quickPages = Array.from(
+                    new Set(
+                      [1, 2, 3, 10, 25, 50, 75, modalPageContent.totalPages].filter(
+                        (p) => p <= modalPageContent.totalPages
+                      )
+                    )
+                  );
                   return (
-                    <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-6 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                        <p className="text-xs font-serif font-bold uppercase tracking-wider text-[#5B21B6]">
-                          {modalPageContent.heading}
-                        </p>
-                        <span className="text-xs font-mono font-bold text-[#141888]">
-                          Halaman {modalPageContent.currentPage} dari{' '}
+                    <>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 sm:px-4 py-3">
+                        <span className="text-xs font-serif font-bold text-[#141888]">
+                          Halaman PDF: Halaman {modalPageContent.currentPage} dari{' '}
                           {modalPageContent.totalPages}
                         </span>
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+                          {quickPages.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => setModalGaleriBlogPage(p)}
+                              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
+                                modalPageContent.currentPage === p
+                                  ? 'bg-[#141888] text-white'
+                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              Hal. {p}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <p className="tbi-reading-prose text-slate-800">
-                        {modalPageContent.body}
-                      </p>
-                      <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-200/80">
-                        {modalPageContent.footnote}
-                      </p>
-                    </div>
+
+                      <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-6 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                          <p className="text-xs font-serif font-bold uppercase tracking-wider text-[#5B21B6]">
+                            {modalPageContent.heading}
+                          </p>
+                          <span className="text-xs font-mono font-bold text-[#141888]">
+                            Halaman {modalPageContent.currentPage} dari{' '}
+                            {modalPageContent.totalPages}
+                          </span>
+                        </div>
+                        <p className="tbi-reading-prose text-slate-800 whitespace-pre-line">
+                          {modalPageContent.body}
+                        </p>
+                        <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-200/80">
+                          {modalPageContent.footnote}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={modalPageContent.currentPage <= 1}
+                            onClick={() =>
+                              setModalGaleriBlogPage((p) => Math.max(1, p - 1))
+                            }
+                            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
+                              modalPageContent.currentPage <= 1
+                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer'
+                            }`}
+                          >
+                            <ChevronLeft className="w-4 h-4" /> Halaman Sebelumnya
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              modalPageContent.currentPage >=
+                              modalPageContent.totalPages
+                            }
+                            onClick={() =>
+                              setModalGaleriBlogPage((p) =>
+                                Math.min(modalPageContent.totalPages, p + 1)
+                              )
+                            }
+                            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
+                              modalPageContent.currentPage >=
+                              modalPageContent.totalPages
+                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'bg-[#141888] text-white hover:bg-[#0B0F4C] cursor-pointer'
+                            }`}
+                          >
+                            Halaman Selanjutnya (Halaman{' '}
+                            {Math.min(
+                              modalPageContent.totalPages,
+                              modalPageContent.currentPage + 1
+                            )}{' '}
+                            dari {modalPageContent.totalPages}){' '}
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 ml-auto">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleGaleriBlogRead(modalGaleriBlog.id, true)
+                            }
+                            className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Tandai Selesai Dibaca</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModalGaleriBlog(null)}
+                            className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Tutup
+                          </button>
+                        </div>
+                      </div>
+                    </>
                   );
                 })()}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={modalGaleriBlogPage <= 1}
-                      onClick={() =>
-                        setModalGaleriBlogPage((p) => Math.max(1, p - 1))
-                      }
-                      className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
-                        modalGaleriBlogPage <= 1
-                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                          : 'bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer'
-                      }`}
-                    >
-                      <ChevronLeft className="w-4 h-4" /> Sebelumnya
-                    </button>
-                    <button
-                      type="button"
-                      disabled={modalGaleriBlogPage >= 100}
-                      onClick={() =>
-                        setModalGaleriBlogPage((p) => Math.min(100, p + 1))
-                      }
-                      className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
-                        modalGaleriBlogPage >= 100
-                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                          : 'bg-[#141888] text-white hover:bg-[#0B0F4C] cursor-pointer'
-                      }`}
-                    >
-                      Selanjutnya (Halaman{' '}
-                      {Math.min(100, modalGaleriBlogPage + 1)} dari 100){' '}
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleGaleriBlogRead(modalGaleriBlog.id, true)
-                      }
-                      className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Tandai Selesai Dibaca</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setModalGaleriBlog(null)}
-                      className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                    >
-                      Tutup
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           )}
@@ -1172,6 +1273,13 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             >
               {sephirotBlogs.map((blog) => {
                 const isBlogRead = !!readSephirotBlogs[blog.id];
+                const blogTotalPdf = Math.max(1, blog.pdfTotalPages || 100);
+                const cardPages = getSephirotPagesList(blog);
+                const activeCardPage = Math.min(
+                  sephirotCardPageMap[blog.id] || 1,
+                  Math.max(1, cardPages.length)
+                );
+                const activeCardText = cardPages[activeCardPage - 1] ?? blog.summary;
 
                 return (
                   <article
@@ -1211,7 +1319,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                             {blog.sephirotScope}
                           </p>
                           <p className="text-[11px] text-slate-200 font-mono">
-                            {blog.code} · Halaman PDF: Halaman 1 dari 100
+                            {blog.code} · Halaman PDF: Halaman 1 dari {blogTotalPdf}
                           </p>
                         </div>
                       </div>
@@ -1227,9 +1335,21 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                           {blog.title}
                         </h3>
 
-                        <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                          {blog.summary}
+                        <p className="text-slate-600 text-xs sm:text-sm leading-relaxed whitespace-pre-line">
+                          {activeCardText}
                         </p>
+
+                        <SanctumPaginationBar
+                          compact
+                          currentPage={activeCardPage}
+                          totalPages={cardPages.length}
+                          onPageChange={(nextPage) =>
+                            setSephirotCardPageMap((prev) => ({
+                              ...prev,
+                              [blog.id]: nextPage,
+                            }))
+                          }
+                        />
 
                         {blog.esotericMeaning && (
                           <div className="pt-2.5 border-t border-slate-100 text-xs text-slate-700">
@@ -1253,7 +1373,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                         className="w-full px-4 py-2.5 rounded-xl bg-[#141888] hover:bg-[#0B0F4C] text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
                       >
                         <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span>Baca Blog (Halaman PDF · Halaman 1 dari 100)</span>
+                        <span>Baca Blog (Halaman PDF · Halaman 1 dari {blogTotalPdf})</span>
                       </button>
                     </div>
                   </article>
@@ -1276,134 +1396,155 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                 className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
               >
                 <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 max-w-3xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-2xl">
-                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div className="min-w-0">
-                      <p className="text-xs font-serif font-bold uppercase tracking-widest text-[#141888]">
-                        Baca Blog · {modalSephirotBlog.blogNumberLabel} ·{' '}
-                        {modalSephirotBlog.sephirotScope}
-                      </p>
-                      <h3 className="font-serif text-lg sm:text-2xl font-bold text-slate-950 mt-1">
-                        {modalSephirotBlog.title}
-                      </h3>
-                      <p className="text-xs text-slate-600 mt-1 font-mono">
-                        Oleh {modalSephirotBlog.author} ·{' '}
-                        {modalSephirotBlog.date} · Kode:{' '}
-                        {modalSephirotBlog.code} · Halaman PDF: Halaman{' '}
-                        {modalSephirotBlogPage} dari 100
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Tutup pembaca blog Sephirot"
-                      onClick={() => setModalSephirotBlog(null)}
-                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer shrink-0"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 sm:px-4 py-3">
-                    <span className="text-xs font-serif font-bold text-[#141888]">
-                      Halaman PDF: Halaman {modalSephirotBlogPage} dari 100
-                    </span>
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                      {[1, 2, 3, 10, 25, 50, 75, 100].map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setModalSephirotBlogPage(p)}
-                          className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
-                            modalSephirotBlogPage === p
-                              ? 'bg-[#141888] text-white'
-                              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          Hal. {p}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {(() => {
                     const modalPageContent = getSephirotBlogPdfPageContent(
                       modalSephirotBlog,
                       modalSephirotBlogPage
                     );
+                    const quickPages = Array.from(
+                      new Set(
+                        [1, 2, 3, 10, 25, 50, 75, modalPageContent.totalPages].filter(
+                          (p) => p <= modalPageContent.totalPages
+                        )
+                      )
+                    );
                     return (
-                      <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-6 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                          <p className="text-xs font-serif font-bold uppercase tracking-wider text-[#5B21B6]">
-                            {modalPageContent.heading}
-                          </p>
-                          <span className="text-xs font-mono font-bold text-[#141888]">
-                            Halaman {modalPageContent.currentPage} dari{' '}
+                      <>
+                        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                          <div className="min-w-0">
+                            <p className="text-xs font-serif font-bold uppercase tracking-widest text-[#141888]">
+                              Baca Blog · {modalSephirotBlog.blogNumberLabel} ·{' '}
+                              {modalSephirotBlog.sephirotScope}
+                            </p>
+                            <h3 className="font-serif text-lg sm:text-2xl font-bold text-slate-950 mt-1">
+                              {modalSephirotBlog.title}
+                            </h3>
+                            <p className="text-xs text-slate-600 mt-1 font-mono">
+                              Oleh {modalSephirotBlog.author} ·{' '}
+                              {modalSephirotBlog.date} · Kode:{' '}
+                              {modalSephirotBlog.code} · Halaman PDF: Halaman{' '}
+                              {modalPageContent.currentPage} dari{' '}
+                              {modalPageContent.totalPages}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="Tutup pembaca blog Sephirot"
+                            onClick={() => setModalSephirotBlog(null)}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer shrink-0"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 sm:px-4 py-3">
+                          <span className="text-xs font-serif font-bold text-[#141888]">
+                            Halaman PDF: Halaman {modalPageContent.currentPage} dari{' '}
                             {modalPageContent.totalPages}
                           </span>
+                          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+                            {quickPages.map((p) => (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={() => setModalSephirotBlogPage(p)}
+                                className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
+                                  modalPageContent.currentPage === p
+                                    ? 'bg-[#141888] text-white'
+                                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                                }`}
+                              >
+                                Hal. {p}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <p className="tbi-reading-prose text-slate-800">
-                          {modalPageContent.body}
-                        </p>
-                        <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-200/80">
-                          {modalPageContent.footnote}
-                        </p>
-                      </div>
+
+                        <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-6 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                            <p className="text-xs font-serif font-bold uppercase tracking-wider text-[#5B21B6]">
+                              {modalPageContent.heading}
+                            </p>
+                            <span className="text-xs font-mono font-bold text-[#141888]">
+                              Halaman {modalPageContent.currentPage} dari{' '}
+                              {modalPageContent.totalPages}
+                            </span>
+                          </div>
+                          <p className="tbi-reading-prose text-slate-800 whitespace-pre-line">
+                            {modalPageContent.body}
+                          </p>
+                          <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-200/80">
+                            {modalPageContent.footnote}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={modalPageContent.currentPage <= 1}
+                              onClick={() =>
+                                setModalSephirotBlogPage((p) => Math.max(1, p - 1))
+                              }
+                              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
+                                modalPageContent.currentPage <= 1
+                                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                  : 'bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer'
+                              }`}
+                            >
+                              <ChevronLeft className="w-4 h-4" /> Halaman Sebelumnya
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                modalPageContent.currentPage >=
+                                modalPageContent.totalPages
+                              }
+                              onClick={() =>
+                                setModalSephirotBlogPage((p) =>
+                                  Math.min(modalPageContent.totalPages, p + 1)
+                                )
+                              }
+                              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
+                                modalPageContent.currentPage >=
+                                modalPageContent.totalPages
+                                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                  : 'bg-[#141888] text-white hover:bg-[#0B0F4C] cursor-pointer'
+                              }`}
+                            >
+                              Halaman Selanjutnya (Halaman{' '}
+                              {Math.min(
+                                modalPageContent.totalPages,
+                                modalPageContent.currentPage + 1
+                              )}{' '}
+                              dari {modalPageContent.totalPages}){' '}
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-2 ml-auto">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleSephirotBlogRead(modalSephirotBlog.id, true)
+                              }
+                              className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>Tandai Selesai Dibaca</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setModalSephirotBlog(null)}
+                              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Tutup
+                            </button>
+                          </div>
+                        </div>
+                      </>
                     );
                   })()}
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={modalSephirotBlogPage <= 1}
-                        onClick={() =>
-                          setModalSephirotBlogPage((p) => Math.max(1, p - 1))
-                        }
-                        className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
-                          modalSephirotBlogPage <= 1
-                            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                            : 'bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer'
-                        }`}
-                      >
-                        <ChevronLeft className="w-4 h-4" /> Sebelumnya
-                      </button>
-                      <button
-                        type="button"
-                        disabled={modalSephirotBlogPage >= 100}
-                        onClick={() =>
-                          setModalSephirotBlogPage((p) => Math.min(100, p + 1))
-                        }
-                        className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
-                          modalSephirotBlogPage >= 100
-                            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                            : 'bg-[#141888] text-white hover:bg-[#0B0F4C] cursor-pointer'
-                        }`}
-                      >
-                        Selanjutnya (Halaman{' '}
-                        {Math.min(100, modalSephirotBlogPage + 1)} dari 100){' '}
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleSephirotBlogRead(modalSephirotBlog.id, true)
-                        }
-                        className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Tandai Selesai Dibaca</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setModalSephirotBlog(null)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                      >
-                        Tutup
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             )}
@@ -1617,7 +1758,15 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
         {/* BAGIAN 1: APA ITU KAPSUL WAKTU */}
-        {introDoc && (
+        {introDoc && (() => {
+          const introPages = getKapsulFeaturePagesList(introDoc);
+          const activeIntroCardPage = Math.min(
+            featureCardPageMap[introDoc.id] || 1,
+            Math.max(1, introPages.length)
+          );
+          const activeIntroText = introPages[activeIntroCardPage - 1] ?? introDoc.description;
+          const introTotalPdf = Math.max(1, introDoc.pdfTotalPages || 100);
+          return (
         <section
           id="section-apa-itu-kapsul-waktu"
           className="scroll-mt-36 rounded-3xl bg-white border border-slate-200/90 p-6 sm:p-10 space-y-8"
@@ -1636,7 +1785,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                   Baca Kapsul Waktu · {introDoc.label}
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-white/95 text-[#141888] text-[11px] font-bold">
-                  Halaman {getCurrentPdfPage(introDoc.id)} dari {introDoc.pdfTotalPages}
+                  Halaman {getCurrentPdfPage(introDoc.id)} dari {introTotalPdf}
                 </span>
               </div>
               <div className="absolute bottom-4 left-4 right-4 text-xs text-white flex items-center justify-between">
@@ -1656,9 +1805,20 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               <h2 className="font-serif text-2xl sm:text-4xl font-bold text-slate-950 leading-snug">
                 {introDoc.title}
               </h2>
-              <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                {introDoc.description}
+              <p className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                {activeIntroText}
               </p>
+              <SanctumPaginationBar
+                compact
+                currentPage={activeIntroCardPage}
+                totalPages={introPages.length}
+                onPageChange={(nextPage) =>
+                  setFeatureCardPageMap((prev) => ({
+                    ...prev,
+                    [introDoc.id]: nextPage,
+                  }))
+                }
+              />
               <ul className="space-y-2 pt-2">
                 {introDoc.keyPoints.map((pt, i) => (
                   <li
@@ -1678,7 +1838,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                     id="btn-baca-kapsul-waktu"
                     type="button"
                     onClick={() => {
-                      setFeaturePdfPage(introDoc.id, 1);
+                      setFeaturePdfPage(introDoc.id, 1, introTotalPdf);
                       openFullPdfModal(introDoc, 1);
                     }}
                     className="px-5 py-2.5 rounded-xl bg-[#141888] hover:bg-[#0B0F4C] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
@@ -1686,7 +1846,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                     <BookOpen className="w-4 h-4 text-amber-300" />
                     <span>Baca Kapsul Waktu</span>
                     <span className="text-[11px] font-normal text-amber-200">
-                      (Halaman PDF · Halaman 1 dari {introDoc.pdfTotalPages})
+                      (Halaman PDF · Halaman 1 dari {introTotalPdf})
                     </span>
                   </button>
 
@@ -1708,13 +1868,14 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
 
                 <span className="text-xs font-mono font-semibold text-slate-500">
                   Baca Kapsul Waktu · Halaman {getCurrentPdfPage(introDoc.id)} dari{' '}
-                  {introDoc.pdfTotalPages}
+                  {introTotalPdf}
                 </span>
               </div>
             </div>
           </div>
         </section>
-        )}
+          );
+        })()}
 
         {/* BAGIAN 2: CODEX 1 HINGGA CODEX 6 KONSEPTUAL BLOG DALAM KAPSUL WAKTU */}
         <section id="kapsulCodexConceptualBlogs" className="space-y-10">
@@ -1722,6 +1883,13 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             {codexDocs.map((doc) => {
               const activePage = getCurrentPdfPage(doc.id);
               const isRead = !!readFeatures[doc.id];
+              const docPages = getKapsulFeaturePagesList(doc);
+              const activeDocCardPage = Math.min(
+                featureCardPageMap[doc.id] || 1,
+                Math.max(1, docPages.length)
+              );
+              const activeDocText = docPages[activeDocCardPage - 1] ?? doc.description;
+              const docTotalPdf = Math.max(1, doc.pdfTotalPages || 100);
 
               return (
                 <article
@@ -1747,7 +1915,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                           {doc.blogCategoryLabel || `Konseptual Blog · ${doc.label}`}
                         </span>
                         <span className="px-2.5 py-1 rounded-lg bg-white/95 text-[#141888] text-[11px] font-bold">
-                          Halaman {activePage} dari {doc.pdfTotalPages}
+                          Halaman {activePage} dari {docTotalPdf}
                         </span>
                       </div>
                       <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs text-white">
@@ -1781,7 +1949,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                         )}
                         <span aria-hidden="true">·</span>
                         <span className="font-bold text-[#141888]">
-                          Halaman PDF: Halaman {activePage} dari {doc.pdfTotalPages}
+                          Halaman PDF: Halaman {activePage} dari {docTotalPdf}
                         </span>
                       </div>
 
@@ -1789,9 +1957,21 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                         {doc.title}
                       </h3>
 
-                      <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                        {doc.description}
+                      <p className="text-slate-600 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                        {activeDocText}
                       </p>
+
+                      <SanctumPaginationBar
+                        compact
+                        currentPage={activeDocCardPage}
+                        totalPages={docPages.length}
+                        onPageChange={(nextPage) =>
+                          setFeatureCardPageMap((prev) => ({
+                            ...prev,
+                            [doc.id]: nextPage,
+                          }))
+                        }
+                      />
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                         {doc.keyPoints.map((kp, idx) => (
@@ -1804,13 +1984,13 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                         ))}
                       </div>
 
-                      {/* Baris Tombol Utama: Baca Blog -> Buka Blog Halaman PDF Halaman 1 dari 100 */}
+                      {/* Baris Tombol Utama: Baca Blog -> Buka Blog Halaman PDF Halaman 1 */}
                       <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <button
                             type="button"
                             onClick={() => {
-                              setFeaturePdfPage(doc.id, 1);
+                              setFeaturePdfPage(doc.id, 1, docTotalPdf);
                               openFullPdfModal(doc, 1);
                             }}
                             className="px-4 py-2.5 rounded-xl bg-[#141888] hover:bg-[#0B0F4C] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
@@ -1818,7 +1998,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                             <BookOpen className="w-4 h-4 text-amber-300" />
                             <span>Baca Blog</span>
                             <span className="text-[11px] font-normal text-amber-200">
-                              (Halaman PDF · Halaman 1 dari {doc.pdfTotalPages})
+                              (Halaman PDF · Halaman 1 dari {docTotalPdf})
                             </span>
                           </button>
 
@@ -1839,7 +2019,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                         </div>
 
                         <span className="text-xs font-mono font-semibold text-slate-500">
-                          Halaman PDF · Halaman {activePage} dari {doc.pdfTotalPages}
+                          Halaman PDF · Halaman {activePage} dari {docTotalPdf}
                         </span>
                       </div>
                     </div>

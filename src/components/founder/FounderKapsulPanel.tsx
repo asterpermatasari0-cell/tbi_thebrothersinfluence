@@ -14,8 +14,12 @@ import {
   KapsulWaktuFeatureDoc,
   KapsulWaktuSubmenuId,
   SephirotBlogEntry,
+  getGaleriPagesList,
+  getKapsulFeaturePagesList,
+  getSephirotPagesList,
 } from '../../utils/sanctumLogic';
 import { ResilientImage } from '../ResilientImage';
+import { MultiPageEditor } from './MultiPageEditor';
 
 interface FounderKapsulPanelProps {
   kapsulFeatures: KapsulWaktuFeatureDoc[];
@@ -33,6 +37,7 @@ interface FounderKapsulPanelProps {
     pdfDocumentCode: string;
     pdfTotalPages: number;
     pdfOpeningPages: string[];
+    pages?: string[];
     isConceptualBlog?: boolean;
   }) => void;
   onDeleteKapsulFeature: (id: string) => void;
@@ -88,7 +93,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
   const [featImage, setFeatImage] = useState<string>(ASSET_IMAGES.visimisi);
   const [featDesc, setFeatDesc] = useState('');
   const [featPdfCode, setFeatPdfCode] = useState('PDF-KW-NEW.TBI.MMXXVI');
-  const [featPageOne, setFeatPageOne] = useState('');
+  const [featPages, setFeatPages] = useState<string[]>(['']);
 
   // 2. Galeri Seni state
   const [editGalId, setEditGalId] = useState<number | null>(null);
@@ -98,7 +103,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
   const [galArchiveCode, setGalArchiveCode] = useState('ART-GS-NEW.TBI');
   const [galAuthor, setGalAuthor] = useState('Kurator Galeri TBI');
   const [galDesc, setGalDesc] = useState('');
-  const [galPageOne, setGalPageOne] = useState('');
+  const [galPages, setGalPages] = useState<string[]>(['']);
 
   // 3. Sephirot Blogs state
   const [editSepId, setEditSepId] = useState<number | null>(null);
@@ -110,10 +115,11 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
   const [sepAuthor, setSepAuthor] = useState('Dewan Esoteris TBI');
   const [sepImage, setSepImage] = useState<string>(ASSET_IMAGES.blogCosmos);
   const [sepSummary, setSepSummary] = useState('');
-  const [sepPageOne, setSepPageOne] = useState('');
+  const [sepPages, setSepPages] = useState<string[]>(['']);
 
   const handleSaveFeature = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedPages = featPages.map((p) => p.trim()).filter(Boolean);
     onUpsertKapsulFeature({
       editId: editFeatId,
       label: featLabel,
@@ -124,8 +130,9 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
       description: featDesc,
       keyPoints: ['Dikelola langsung melalui Dasbor Pendiri Terpadu TBI.'],
       pdfDocumentCode: featPdfCode,
-      pdfTotalPages: 100,
-      pdfOpeningPages: featPageOne.trim() ? [featPageOne.trim()] : [],
+      pdfTotalPages: Math.max(100, cleanedPages.length),
+      pdfOpeningPages: cleanedPages,
+      pages: cleanedPages,
       isConceptualBlog: true,
     });
     if (featLabel.trim() && featTitle.trim() && featDesc.trim()) {
@@ -133,12 +140,13 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
       setFeatLabel('');
       setFeatTitle('');
       setFeatDesc('');
-      setFeatPageOne('');
+      setFeatPages(['']);
     }
   };
 
   const handleSaveGaleri = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedPages = galPages.map((p) => p.trim()).filter(Boolean);
     onUpsertGaleriArtwork({
       editId: editGalId,
       title: galTitle,
@@ -147,19 +155,20 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
       medium: galMedium,
       archiveCode: galArchiveCode,
       author: galAuthor,
-      pages: galPageOne.trim() ? [galPageOne.trim()] : [],
-      pdfTotalPages: 100,
+      pages: cleanedPages,
+      pdfTotalPages: Math.max(100, cleanedPages.length),
     });
     if (galTitle.trim() && galDesc.trim()) {
       setEditGalId(null);
       setGalTitle('');
       setGalDesc('');
-      setGalPageOne('');
+      setGalPages(['']);
     }
   };
 
   const handleSaveSephirot = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedPages = sepPages.map((p) => p.trim()).filter(Boolean);
     onUpsertSephirotBlog({
       editId: editSepId,
       code: sepCode,
@@ -170,15 +179,15 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
       author: sepAuthor,
       image: sepImage,
       summary: sepSummary,
-      pages: sepPageOne.trim() ? [sepPageOne.trim()] : [],
-      pdfTotalPages: 100,
+      pages: cleanedPages,
+      pdfTotalPages: Math.max(100, cleanedPages.length),
     });
     if (sepTitle.trim() && sepSummary.trim()) {
       setEditSepId(null);
       setSepTitle('');
       setSepSummary('');
       setSepMeaning('');
-      setSepPageOne('');
+      setSepPages(['']);
     }
   };
 
@@ -341,18 +350,14 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="kw-feat-p1" className="block text-xs font-bold text-slate-700 mb-1">
-                Teks Halaman PDF 1 dari 100 (Opsional)
-              </label>
-              <textarea
-                id="kw-feat-p1"
-                rows={2}
-                value={featPageOne}
-                onChange={(e) => setFeatPageOne(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="kw-feat-p1"
+              label="Halaman PDF Baca Blog (Multi-Halaman)"
+              pages={featPages}
+              onChange={setFeatPages}
+              rows={4}
+              placeholder="Tuliskan isi Halaman 1 dari 100 (Baca Blog)..."
+            />
             <div className="flex items-center justify-end gap-2">
               {editFeatId && (
                 <button
@@ -362,6 +367,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                     setFeatLabel('');
                     setFeatTitle('');
                     setFeatDesc('');
+                    setFeatPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -395,7 +401,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-[#141888]">
-                      {feat.label} · {feat.pdfDocumentCode}
+                      {feat.label} · {feat.pdfDocumentCode} · {getKapsulFeaturePagesList(feat).length} Hal
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {feat.title}
@@ -414,7 +420,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                       setFeatImage(feat.image);
                       setFeatDesc(feat.description);
                       setFeatPdfCode(feat.pdfDocumentCode);
-                      setFeatPageOne(feat.pdfOpeningPages[0] || '');
+                      setFeatPages(getKapsulFeaturePagesList(feat));
                     }}
                     aria-label={`Edit kapsul ${feat.title}`}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
@@ -524,18 +530,14 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="gal-p1" className="block text-xs font-bold text-slate-700 mb-1">
-                Teks Baca Blog (Halaman 1 dari 100 PDF)
-              </label>
-              <textarea
-                id="gal-p1"
-                rows={2}
-                value={galPageOne}
-                onChange={(e) => setGalPageOne(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="gal-p1"
+              label="Halaman Baca Blog PDF (Multi-Halaman)"
+              pages={galPages}
+              onChange={setGalPages}
+              rows={4}
+              placeholder="Tuliskan isi Halaman 1 dari 100 Konsep Blog Galeri Seni..."
+            />
             <div className="flex items-center justify-end gap-2">
               {editGalId !== null && (
                 <button
@@ -544,6 +546,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                     setEditGalId(null);
                     setGalTitle('');
                     setGalDesc('');
+                    setGalPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -577,7 +580,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-[#141888]">
-                      {art.blogNumberLabel} · {art.archiveCode}
+                      {art.blogNumberLabel} · {art.archiveCode} · {getGaleriPagesList(art).length} Hal
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {art.title}
@@ -595,7 +598,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                       setGalArchiveCode(art.archiveCode);
                       setGalAuthor(art.author);
                       setGalDesc(art.description);
-                      setGalPageOne(art.pages?.[0] || '');
+                      setGalPages(getGaleriPagesList(art));
                     }}
                     aria-label={`Edit galeri ${art.title}`}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
@@ -731,18 +734,15 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="sep-p1" className="block text-xs font-bold text-slate-700 mb-1">
-                Isi Halaman 1 dari 100 (Baca Blog)
-              </label>
-              <textarea
-                id="sep-p1"
-                rows={2}
-                value={sepPageOne}
-                onChange={(e) => setSepPageOne(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="sep-p1"
+              theme="purple"
+              label="Isi Halaman Baca Blog Sephirot (Multi-Halaman)"
+              pages={sepPages}
+              onChange={setSepPages}
+              rows={4}
+              placeholder="Tuliskan isi Halaman 1 dari 100 Blog Peta Sephirot..."
+            />
             <div className="flex items-center justify-end gap-2">
               {editSepId !== null && (
                 <button
@@ -751,6 +751,8 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                     setEditSepId(null);
                     setSepTitle('');
                     setSepSummary('');
+                    setSepMeaning('');
+                    setSepPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -784,7 +786,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-[#5B21B6]">
-                      {blog.blogNumberLabel} · {blog.sephirotScope}
+                      {blog.blogNumberLabel} · {blog.sephirotScope} · {getSephirotPagesList(blog).length} Hal
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {blog.title}
@@ -804,7 +806,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                       setSepAuthor(blog.author);
                       setSepImage(blog.image);
                       setSepSummary(blog.summary);
-                      setSepPageOne(blog.pages[0] || '');
+                      setSepPages(getSephirotPagesList(blog));
                     }}
                     aria-label={`Edit sephirot ${blog.title}`}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"

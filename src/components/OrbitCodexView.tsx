@@ -33,8 +33,10 @@ import {
   ASSET_IMAGES,
   filterCodexBlogs,
   getCodexPaginationState,
+  getCodexBlogPagesList,
 } from '../utils/sanctumLogic';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
+import { SanctumPaginationBar } from './SanctumPaginationBar';
 
 interface OrbitCodexViewProps {
   activeCodexPage: OrbitCodexPageMode;
@@ -70,9 +72,10 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
   const [selectedCodexFilter, setSelectedCodexFilter] = useState<string>('Semua');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [readingEntry, setReadingEntry] = useState<CodexBlogEntry | null>(null);
+  const [readingEntryPage, setReadingEntryPage] = useState<number>(1);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
 
-  // Internal page index (0 = Halaman 01, 1 = Halaman 02, 2 = Halaman 03 Akhir Materi) inside each Codex 01-06
+  // Internal page index (0 = Halaman 01, 1 = Halaman 02, ...) inside each Codex 01-06
   const [currentCodexSubPage, setCurrentCodexSubPage] = useState<number>(0);
 
   // Member reading comfort states for dedicated Codex 01-06 pages
@@ -90,6 +93,10 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
   useEffect(() => {
     setCurrentCodexSubPage(0);
   }, [activeCodexPage]);
+
+  useEffect(() => {
+    setReadingEntryPage(1);
+  }, [readingEntry?.id]);
 
   const scrollToReaderTop = () => {
     setTimeout(() => {
@@ -711,9 +718,25 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                 />
               </div>
 
-              <div className="tbi-reading-prose max-w-none text-slate-800 whitespace-pre-line">
-                {readingEntry.content}
-              </div>
+              {(() => {
+                const entryPages = getCodexBlogPagesList(readingEntry);
+                const safeEntryPage = Math.min(
+                  Math.max(1, readingEntryPage),
+                  entryPages.length
+                );
+                return (
+                  <div className="space-y-4">
+                    <div className="tbi-reading-prose max-w-none text-slate-800 whitespace-pre-line">
+                      {entryPages[safeEntryPage - 1]}
+                    </div>
+                    <SanctumPaginationBar
+                      currentPage={safeEntryPage}
+                      totalPages={entryPages.length}
+                      onPageChange={setReadingEntryPage}
+                    />
+                  </div>
+                );
+              })()}
 
               <div className="sticky bottom-0 bg-white/95 backdrop-blur-xs pt-3 pb-1 border-t border-slate-100 flex justify-end">
                 <button
@@ -1143,6 +1166,12 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                             ·
                           </span>
                           <span className="text-slate-500">{entry.date}</span>
+                          <span aria-hidden="true" className="text-slate-300">
+                            ·
+                          </span>
+                          <span className="text-slate-500">
+                            {getCodexBlogPagesList(entry).length} Hal
+                          </span>
                         </div>
 
                         <h3 className="font-serif text-lg font-bold text-slate-950 leading-snug line-clamp-2">
@@ -1421,7 +1450,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                       <span>{vol.orbitDomain}</span>
                       <span aria-hidden="true">·</span>
                       <span className="text-slate-500">
-                        Halaman 01 – 0{vol.chapters.length}
+                        Halaman 01 – {String(vol.chapters.length).padStart(2, '0')}
                       </span>
                     </div>
                     <h3 className="font-serif text-lg font-bold text-slate-950 leading-snug">
@@ -1498,9 +1527,25 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
               />
             </div>
 
-            <div className="tbi-reading-prose max-w-none text-slate-800 whitespace-pre-line">
-              {readingEntry.content}
-            </div>
+            {(() => {
+              const entryPages = getCodexBlogPagesList(readingEntry);
+              const safeEntryPage = Math.min(
+                Math.max(1, readingEntryPage),
+                entryPages.length
+              );
+              return (
+                <div className="space-y-4">
+                  <div className="tbi-reading-prose max-w-none text-slate-800 whitespace-pre-line">
+                    {entryPages[safeEntryPage - 1]}
+                  </div>
+                  <SanctumPaginationBar
+                    currentPage={safeEntryPage}
+                    totalPages={entryPages.length}
+                    onPageChange={setReadingEntryPage}
+                  />
+                </div>
+              );
+            })()}
 
             <div className="sticky bottom-0 bg-white/95 backdrop-blur-xs pt-3 pb-1 border-t border-slate-100 flex justify-end">
               <button

@@ -88,6 +88,18 @@ import {
   applyFontPairPreset,
   isCustomColorThemeActive,
   buildAppearanceCssVars,
+  normalizePagesList,
+  getSectionPagesList,
+  getCodexVolumePagesList,
+  getCodexBlogPagesList,
+  getKapsulFeaturePagesList,
+  getGaleriPagesList,
+  getSephirotPagesList,
+  getGoldenDawnItemPagesList,
+  getGoldenDawnVideoPagesList,
+  getEnergiEmasPagesList,
+  getEndowmentDonorPagesList,
+  getManuscriptDonorPagesList,
 } from './sanctumLogic';
 
 test('updateSectionPillar updates valid section and all 4 Beranda pillars have image, title, and desc', () => {
@@ -797,6 +809,415 @@ test('System-wide color choices, system font selector submenu, mobile reading sc
   assert.equal(paired.headingFontId, 'lora');
   assert.equal(paired.bodyFontId, 'nunito-sans');
 });
+
+test('normalizePagesList trims empty items and handles fallback gracefully', () => {
+  assert.deepEqual(
+    normalizePagesList(['  Hal 1  ', '', '   ', 'Hal 2'], 'Fallback'),
+    ['Hal 1', 'Hal 2']
+  );
+  assert.deepEqual(normalizePagesList(undefined, '  Teks Utama  '), [
+    'Teks Utama',
+  ]);
+  assert.deepEqual(normalizePagesList(['', '   '], 'Cadangan'), ['Cadangan']);
+  assert.deepEqual(normalizePagesList([], ''), []);
+});
+
+test('All 11 get*PagesList helpers support both explicit pages[] arrays and legacy fallback without .pages', () => {
+  // 1. SectionPillar
+  assert.deepEqual(
+    getSectionPagesList({ ...DEFAULT_SECTION_DATA.profil, pages: ['P1', 'P2'] }),
+    ['P1', 'P2']
+  );
+  assert.deepEqual(
+    getSectionPagesList({
+      title: 'Legacy',
+      image: 'img.jpg',
+      desc: 'Legacy Desc',
+    }),
+    ['Legacy Desc']
+  );
+
+  // 2. CodexVolume
+  assert.deepEqual(
+    getCodexVolumePagesList({
+      ...DEFAULT_CODEX_VOLUMES[0],
+      pages: ['Vol Hal 1', 'Vol Hal 2'],
+    }),
+    ['Vol Hal 1', 'Vol Hal 2']
+  );
+  const legacyVol = { ...DEFAULT_CODEX_VOLUMES[0], pages: undefined };
+  assert.equal(
+    getCodexVolumePagesList(legacyVol).length,
+    DEFAULT_CODEX_VOLUMES[0].chapters.length
+  );
+
+  // 3. CodexBlogEntry
+  assert.deepEqual(
+    getCodexBlogPagesList({
+      ...DEFAULT_CODEX_BLOGS[0],
+      pages: ['CB1', 'CB2', 'CB3'],
+    }),
+    ['CB1', 'CB2', 'CB3']
+  );
+  assert.deepEqual(
+    getCodexBlogPagesList({ ...DEFAULT_CODEX_BLOGS[0], pages: undefined }),
+    [DEFAULT_CODEX_BLOGS[0].content]
+  );
+
+  // 4. KapsulWaktuFeatureDoc
+  assert.deepEqual(
+    getKapsulFeaturePagesList({
+      ...KAPSUL_WAKTU_FEATURES[0],
+      pages: ['KW1', 'KW2'],
+    }),
+    ['KW1', 'KW2']
+  );
+  const legacyKw = getKapsulFeaturePagesList({
+    ...KAPSUL_WAKTU_FEATURES[0],
+    pages: undefined,
+  });
+  assert.ok(legacyKw.length >= 1);
+
+  // 5. GaleriSeniArtwork
+  assert.deepEqual(
+    getGaleriPagesList({
+      ...GALERI_SENI_ARTWORKS[0],
+      pages: ['GS1', 'GS2'],
+    }),
+    ['GS1', 'GS2']
+  );
+  const legacyGal = getGaleriPagesList({
+    ...GALERI_SENI_ARTWORKS[0],
+    pages: [],
+  });
+  assert.deepEqual(legacyGal, [GALERI_SENI_ARTWORKS[0].description]);
+
+  // 6. SephirotBlogEntry
+  assert.deepEqual(
+    getSephirotPagesList({
+      ...DEFAULT_SEPHIROT_BLOGS[0],
+      pages: ['SP1', 'SP2'],
+    }),
+    ['SP1', 'SP2']
+  );
+  assert.deepEqual(
+    getSephirotPagesList({ ...DEFAULT_SEPHIROT_BLOGS[0], pages: [] }),
+    [DEFAULT_SEPHIROT_BLOGS[0].summary]
+  );
+
+  // 7. GoldenDawnConceptBlogItem
+  assert.deepEqual(
+    getGoldenDawnItemPagesList({
+      ...GOLDEN_DAWN_ITEMS[0],
+      pages: ['GD1', 'GD2'],
+    }),
+    ['GD1', 'GD2']
+  );
+  assert.deepEqual(
+    getGoldenDawnItemPagesList({ ...GOLDEN_DAWN_ITEMS[0], pages: [] }),
+    [GOLDEN_DAWN_ITEMS[0].description]
+  );
+
+  // 8. GoldenDawnVideoItem
+  const baseVid = getGoldenDawnVideoItem(1);
+  assert.deepEqual(
+    getGoldenDawnVideoPagesList({ ...baseVid, pages: ['V1', 'V2'] }),
+    ['V1', 'V2']
+  );
+  assert.deepEqual(
+    getGoldenDawnVideoPagesList({ ...baseVid, pages: undefined }),
+    [baseVid.description]
+  );
+
+  // 9. GoldenDawnEnergiEmasPillar
+  assert.deepEqual(
+    getEnergiEmasPagesList({
+      ...GOLDEN_DAWN_ENERGI_EMAS[0],
+      pages: ['EE1', 'EE2'],
+    }),
+    ['EE1', 'EE2']
+  );
+  assert.deepEqual(
+    getEnergiEmasPagesList({ ...GOLDEN_DAWN_ENERGI_EMAS[0], pages: undefined }),
+    [GOLDEN_DAWN_ENERGI_EMAS[0].description]
+  );
+
+  // 10. EternalEndowmentDonor
+  assert.deepEqual(
+    getEndowmentDonorPagesList({
+      ...ETERNAL_ENDOWMENT_DONORS[0],
+      pages: ['ED1', 'ED2'],
+    }),
+    ['ED1', 'ED2']
+  );
+  assert.deepEqual(
+    getEndowmentDonorPagesList({
+      ...ETERNAL_ENDOWMENT_DONORS[0],
+      pages: undefined,
+    }),
+    [ETERNAL_ENDOWMENT_DONORS[0].biography]
+  );
+
+  // 11. ManuscriptDonorEntry
+  assert.deepEqual(
+    getManuscriptDonorPagesList({
+      ...MANUSCRIPT_DONORS[0],
+      pages: ['MS1', 'MS2'],
+    }),
+    ['MS1', 'MS2']
+  );
+  assert.deepEqual(
+    getManuscriptDonorPagesList({ ...MANUSCRIPT_DONORS[0], pages: [] }),
+    [MANUSCRIPT_DONORS[0].provenanceSummary]
+  );
+});
+
+test('Multi-page authoring (+ Tambah Halaman Selanjutnya) persists pages and updates dynamic pagination end-to-end across all modules', () => {
+  // Beranda Pillar multi-page
+  const secRes = updateSectionPillar(DEFAULT_SECTION_DATA, 'kesadaran', {
+    title: 'Program Kesadaran Multi-Halaman',
+    desc: 'Hal 1',
+    pages: ['Isi Halaman 1 Kesadaran', 'Isi Halaman 2 Kesadaran', 'Isi Halaman 3 Kesadaran'],
+  });
+  assert.equal(secRes.ok, true);
+  if (secRes.ok) {
+    assert.equal(secRes.data.kesadaran.desc, 'Isi Halaman 1 Kesadaran');
+    assert.deepEqual(secRes.data.kesadaran.pages, [
+      'Isi Halaman 1 Kesadaran',
+      'Isi Halaman 2 Kesadaran',
+      'Isi Halaman 3 Kesadaran',
+    ]);
+  }
+
+  // Codex Volume 4 pages syncs into 4 chapters and '04' totalPagesCode
+  const vol4Res = updateCodexVolume(DEFAULT_CODEX_VOLUMES, 'codex-02', {
+    ...DEFAULT_CODEX_VOLUMES[1],
+    pages: ['Bab 1\n\nParagraf B', 'Bab 2', 'Bab 3', 'Bab 4 Akhir'],
+  });
+  assert.equal(vol4Res.ok, true);
+  if (vol4Res.ok) {
+    assert.equal(vol4Res.updated.chapters.length, 4);
+    assert.deepEqual(vol4Res.updated.pages?.length, 4);
+    const pgState = getCodexPaginationState(vol4Res.updated, 3);
+    assert.equal(pgState.totalPagesCode, '04');
+    assert.equal(pgState.currentPageCode, '04');
+    assert.equal(pgState.isFinalPage, true);
+  }
+
+  // Codex Blog multi-page
+  const cbMulti = upsertCodexBlogEntry(
+    DEFAULT_CODEX_BLOGS,
+    {
+      codexCode: 'Codex 03',
+      title: 'Anotasi 3 Halaman',
+      author: 'Pendiri',
+      image: DEFAULT_CODEX_BLOGS[0].image,
+      content: 'Fallback',
+      pages: ['Halaman 1 Anotasi', 'Halaman 2 Anotasi', 'Halaman 3 Anotasi'],
+    },
+    '11 November 2026',
+    9101
+  );
+  assert.equal(cbMulti.ok, true);
+  if (cbMulti.ok) {
+    assert.equal(cbMulti.saved.content, 'Halaman 1 Anotasi');
+    assert.deepEqual(getCodexBlogPagesList(cbMulti.saved), [
+      'Halaman 1 Anotasi',
+      'Halaman 2 Anotasi',
+      'Halaman 3 Anotasi',
+    ]);
+  }
+
+  // Kapsul Feature > 100 pages computes dynamic pdfTotalPages
+  const longPages = Array.from({ length: 110 }, (_, i) => `Isi Hal ${i + 1}`);
+  const kwLong = upsertKapsulFeature(
+    KAPSUL_WAKTU_FEATURES,
+    {
+      label: 'Codex 105',
+      standardKey: 'STD-105',
+      title: 'Dokumen 105 Halaman',
+      subtitle: 'Uji Dinamis',
+      image: KAPSUL_WAKTU_FEATURES[0].image,
+      description: 'Ringkasan',
+      keyPoints: ['K1'],
+      pdfDocumentCode: 'PDF-105',
+      pdfTotalPages: 100,
+      pdfOpeningPages: [],
+      pages: longPages.slice(0, 105),
+    },
+    9102
+  );
+  assert.equal(kwLong.ok, true);
+  if (kwLong.ok) {
+    assert.equal(kwLong.saved.pdfTotalPages, 105);
+    assert.equal(getKapsulFeaturePagesList(kwLong.saved).length, 105);
+    assert.equal(getKapsulPdfPageContent(kwLong.saved, 105).totalPages, 105);
+  }
+
+  // Galeri & Sephirot dynamic pdfTotalPages
+  const galMulti = upsertGaleriArtwork(
+    GALERI_SENI_ARTWORKS,
+    {
+      title: 'Galeri Multi Halaman',
+      image: GALERI_SENI_ARTWORKS[0].image,
+      description: 'Desc Galeri',
+      medium: 'Digital',
+      archiveCode: 'ART-M',
+      author: 'Kurator',
+      pages: longPages.slice(0, 102),
+      pdfTotalPages: 100,
+    },
+    '11 November 2026',
+    9103
+  );
+  assert.equal(galMulti.ok, true);
+  if (galMulti.ok) {
+    assert.equal(galMulti.saved.pdfTotalPages, 102);
+    assert.equal(getGaleriSeniBlogPdfPageContent(galMulti.saved, 102).totalPages, 102);
+  }
+
+  const sepMulti = upsertSephirotBlog(
+    DEFAULT_SEPHIROT_BLOGS,
+    {
+      code: 'SEP-M',
+      sephirotScope: 'Tiphereth',
+      pillar: 'Tengah',
+      esotericMeaning: 'Harmoni',
+      title: 'Sephirot 104',
+      author: 'Dewan',
+      image: DEFAULT_SEPHIROT_BLOGS[0].image,
+      summary: 'Ringkasan',
+      pages: longPages.slice(0, 104),
+      pdfTotalPages: 100,
+    },
+    '11 November 2026',
+    9104
+  );
+  assert.equal(sepMulti.ok, true);
+  if (sepMulti.ok) {
+    assert.equal(sepMulti.saved.pdfTotalPages, 104);
+    assert.equal(getSephirotBlogPdfPageContent(sepMulti.saved, 104).totalPages, 104);
+  }
+
+  // Golden Dawn Item, Video, Energi Emas
+  const gdMulti = upsertGoldenDawnItem(
+    GOLDEN_DAWN_ITEMS,
+    {
+      code: 'GD-M',
+      category: 'Golden Dawn',
+      image: GOLDEN_DAWN_ITEMS[0].image,
+      title: 'GD 103 Hal',
+      description: 'Desc',
+      author: 'Pendiri',
+      pages: longPages.slice(0, 103),
+      pdfTotalPages: 100,
+    },
+    '11 November 2026',
+    9105
+  );
+  assert.equal(gdMulti.ok, true);
+  if (gdMulti.ok) {
+    assert.equal(gdMulti.saved.pdfTotalPages, 103);
+    assert.equal(getGoldenDawnBlogPdfPageContent(gdMulti.saved, 103).totalPages, 103);
+  }
+
+  const vidMulti = upsertGoldenDawnVideoItem(DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY, {
+    episodeNumber: 5,
+    title: 'Video Ep 5 Multi',
+    description: 'Fallback',
+    pages: ['Catatan Video Hal 1', 'Catatan Video Hal 2'],
+    duration: '14:00',
+    category: 'Kajian',
+    thumbnail: GOLDEN_DAWN_ITEMS[0].image,
+    keyTakeaways: ['P1'],
+  });
+  assert.equal(vidMulti.ok, true);
+  if (vidMulti.ok) {
+    assert.equal(vidMulti.saved.description, 'Catatan Video Hal 1');
+    assert.deepEqual(getGoldenDawnVideoPagesList(vidMulti.saved), [
+      'Catatan Video Hal 1',
+      'Catatan Video Hal 2',
+    ]);
+  }
+
+  const eeMulti = upsertEnergiEmasPillar(
+    GOLDEN_DAWN_ENERGI_EMAS,
+    {
+      title: 'Pilar Energi Emas Multi',
+      subtitle: 'Sub',
+      image: GOLDEN_DAWN_ENERGI_EMAS[0].image,
+      description: 'Fallback',
+      pages: ['EE Deskripsi 1', 'EE Deskripsi 2'],
+      corePrinciples: ['Prinsip 1'],
+      blogTitle: 'Blog EE Multi',
+      blogDescription: 'Blog Desc',
+      blogAuthor: 'Pendiri',
+      blogPages: longPages.slice(0, 101),
+    },
+    '11 November 2026',
+    9106
+  );
+  assert.equal(eeMulti.ok, true);
+  if (eeMulti.ok) {
+    assert.deepEqual(getEnergiEmasPagesList(eeMulti.saved), [
+      'EE Deskripsi 1',
+      'EE Deskripsi 2',
+    ]);
+    assert.equal(eeMulti.saved.blogItem.pdfTotalPages, 101);
+  }
+
+  // Donatur Abadi: Endowment Donor & Manuscript Donor
+  const donorMulti = upsertEndowmentDonor(
+    ETERNAL_ENDOWMENT_DONORS,
+    {
+      name: 'Wali Multi Halaman',
+      titleRole: 'Pelindung',
+      tier: 'Pelindung Utama Lentera',
+      endowmentFund: 'Dana Abadi',
+      endowmentYear: '2026',
+      legacyContribution: 'Kontribusi',
+      biography: 'Fallback',
+      pages: ['Bio Hal 1', 'Bio Hal 2', 'Bio Hal 3'],
+      motto: 'Motto',
+      milestones: ['M1'],
+      portrait: ETERNAL_ENDOWMENT_DONORS[0].portrait,
+    },
+    9107
+  );
+  assert.equal(donorMulti.ok, true);
+  if (donorMulti.ok) {
+    assert.equal(donorMulti.saved.biography, 'Bio Hal 1');
+    assert.deepEqual(getEndowmentDonorPagesList(donorMulti.saved), [
+      'Bio Hal 1',
+      'Bio Hal 2',
+      'Bio Hal 3',
+    ]);
+  }
+
+  const msMulti = upsertManuscriptDonor(
+    MANUSCRIPT_DONORS,
+    {
+      manuscriptTitle: 'Naskah 106 Halaman',
+      donorName: 'Donatur Naskah',
+      originEra: '2026',
+      donatedDate: '2026',
+      category: 'Naskah Filsafat & Kosmologi',
+      conditionStatus: 'Baik',
+      provenanceSummary: 'Ringkasan',
+      restorationHistory: ['R1'],
+      coverImage: MANUSCRIPT_DONORS[0].coverImage,
+      pages: longPages.slice(0, 106),
+      pdfTotalPages: 100,
+    },
+    9108
+  );
+  assert.equal(msMulti.ok, true);
+  if (msMulti.ok) {
+    assert.equal(msMulti.saved.pdfTotalPages, 106);
+    assert.equal(getDonaturManuscriptPdfPageContent(msMulti.saved, 106).totalPages, 106);
+  }
+});
+
 
 
 

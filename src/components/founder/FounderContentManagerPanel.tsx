@@ -28,6 +28,7 @@ import {
   SephirotBlogEntry,
   getVisibleGoldenDawnVideoEpisodes,
 } from '../../utils/sanctumLogic';
+import { MultiPageEditor } from './MultiPageEditor';
 
 interface FounderContentManagerPanelProps {
   onlineBlogs: OnlineBlog[];
@@ -49,6 +50,7 @@ interface FounderContentManagerPanelProps {
     image: string;
     author: string;
     blog: string;
+    nextPages?: string[];
   }) => void;
   onDeleteBlog: (id: number) => void;
   onUpsertLibraryBook: (payload: {
@@ -66,6 +68,7 @@ interface FounderContentManagerPanelProps {
     author: string;
     image: string;
     content: string;
+    pages?: string[];
   }) => void;
   onDeleteCodexBlog: (id: number) => void;
   onUpsertKapsulFeature: (payload: {
@@ -80,6 +83,7 @@ interface FounderContentManagerPanelProps {
     pdfDocumentCode: string;
     pdfTotalPages: number;
     pdfOpeningPages: string[];
+    pages?: string[];
     isConceptualBlog?: boolean;
   }) => void;
   onDeleteKapsulFeature: (id: string) => void;
@@ -125,6 +129,7 @@ interface FounderContentManagerPanelProps {
     episodeNumber?: number | null;
     title: string;
     description: string;
+    pages?: string[];
     duration: string;
     category: string;
     thumbnail: string;
@@ -137,10 +142,12 @@ interface FounderContentManagerPanelProps {
     subtitle: string;
     image: string;
     description: string;
+    pages?: string[];
     corePrinciples: string[];
     blogTitle: string;
     blogDescription: string;
     blogAuthor: string;
+    blogPages?: string[];
   }) => void;
   onDeleteEnergiEmasPillar: (id: string) => void;
   onUpsertEndowmentDonor: (payload: {
@@ -152,6 +159,7 @@ interface FounderContentManagerPanelProps {
     endowmentYear: string;
     legacyContribution: string;
     biography: string;
+    pages?: string[];
     motto: string;
     milestones: string[];
     portrait: string;
@@ -169,6 +177,7 @@ interface FounderContentManagerPanelProps {
     restorationHistory: string[];
     coverImage: string;
     pages: string[];
+    pdfTotalPages?: number;
   }) => void;
   onDeleteManuscriptDonor: (id: number) => void;
   onOpenModuleTab: (tab: FounderAdminTab) => void;
@@ -185,7 +194,7 @@ export const FounderContentManagerPanel: React.FC<
   const [titleInput, setTitleInput] = useState('');
   const [authorOrSubInput, setAuthorOrSubInput] = useState('');
   const [codeOrExtraInput, setCodeOrExtraInput] = useState('');
-  const [descInput, setDescInput] = useState('');
+  const [descPages, setDescPages] = useState<string[]>(['']);
   const [imageInput, setImageInput] = useState('');
 
   const activeCategoryMeta =
@@ -196,7 +205,7 @@ export const FounderContentManagerPanel: React.FC<
     setTitleInput('');
     setAuthorOrSubInput('');
     setCodeOrExtraInput('');
-    setDescInput('');
+    setDescPages(['']);
     setImageInput('');
   };
 
@@ -240,7 +249,8 @@ export const FounderContentManagerPanel: React.FC<
     const title = titleInput.trim();
     const secondary = authorOrSubInput.trim();
     const extra = codeOrExtraInput.trim();
-    const desc = descInput.trim();
+    const cleanedPages = descPages.map((p) => p.trim()).filter(Boolean);
+    const desc = cleanedPages[0] || '';
     const img = imageInput.trim() || ASSET_IMAGES.blogManuscript;
 
     if (!title || !desc) return;
@@ -250,22 +260,24 @@ export const FounderContentManagerPanel: React.FC<
         props.onPublishOrUpdateBlog({
           editId: null,
           program: 'online',
-          pdfTotalPages: 100,
+          pdfTotalPages: Math.max(100, cleanedPages.length),
           title,
           author: secondary || 'Pendiri TBI',
           image: img,
           blog: desc,
+          nextPages: cleanedPages.slice(1),
         });
         break;
       case 'blog-kesadaran':
         props.onPublishOrUpdateBlog({
           editId: null,
           program: 'kesadaran',
-          pdfTotalPages: 100,
+          pdfTotalPages: Math.max(100, cleanedPages.length),
           title,
           author: secondary || 'Pendiri TBI',
           image: img,
           blog: desc,
+          nextPages: cleanedPages.slice(1),
         });
         break;
       case 'katalog-buku':
@@ -285,6 +297,7 @@ export const FounderContentManagerPanel: React.FC<
           author: secondary || 'Pendiri TBI',
           image: img,
           content: desc,
+          pages: cleanedPages,
         });
         break;
       case 'kapsul-fitur':
@@ -298,8 +311,9 @@ export const FounderContentManagerPanel: React.FC<
           description: desc,
           keyPoints: [desc.slice(0, 110)],
           pdfDocumentCode: 'PDF-KW-NEW.TBI',
-          pdfTotalPages: 100,
-          pdfOpeningPages: [desc],
+          pdfTotalPages: Math.max(100, cleanedPages.length),
+          pdfOpeningPages: cleanedPages,
+          pages: cleanedPages,
           isConceptualBlog: true,
         });
         break;
@@ -312,8 +326,8 @@ export const FounderContentManagerPanel: React.FC<
           medium: extra || 'Kurasi Digital Sakral',
           archiveCode: 'ART-GS-NEW.TBI',
           author: secondary || 'Kurator TBI',
-          pages: [desc],
-          pdfTotalPages: 100,
+          pages: cleanedPages,
+          pdfTotalPages: Math.max(100, cleanedPages.length),
         });
         break;
       case 'peta-sephirot':
@@ -327,8 +341,8 @@ export const FounderContentManagerPanel: React.FC<
           author: secondary || 'Pendiri TBI',
           image: img,
           summary: desc,
-          pages: [desc],
-          pdfTotalPages: 100,
+          pages: cleanedPages,
+          pdfTotalPages: Math.max(100, cleanedPages.length),
         });
         break;
       case 'golden-dawn-item':
@@ -340,8 +354,8 @@ export const FounderContentManagerPanel: React.FC<
           title,
           description: desc,
           author: secondary || 'Pendiri TBI',
-          pages: [desc],
-          pdfTotalPages: 100,
+          pages: cleanedPages,
+          pdfTotalPages: Math.max(100, cleanedPages.length),
         });
         break;
       case 'golden-dawn-video':
@@ -349,6 +363,7 @@ export const FounderContentManagerPanel: React.FC<
           episodeNumber: null,
           title,
           description: desc,
+          pages: cleanedPages,
           duration: extra || '18:00',
           category: secondary || 'Seri Golden Dawn',
           thumbnail: img,
@@ -362,10 +377,12 @@ export const FounderContentManagerPanel: React.FC<
           subtitle: secondary || 'Pilar Energi Emas TBI',
           image: img,
           description: desc,
+          pages: cleanedPages,
           corePrinciples: [desc.slice(0, 100)],
           blogTitle: title,
           blogDescription: desc,
           blogAuthor: 'Pendiri TBI',
+          blogPages: cleanedPages,
         });
         break;
       case 'donatur-profil':
@@ -378,6 +395,7 @@ export const FounderContentManagerPanel: React.FC<
           endowmentYear: extra || '2026 – Abadi',
           legacyContribution: desc,
           biography: desc,
+          pages: cleanedPages,
           motto: 'Menyalakan lentera pengetahuan lintas generasi.',
           milestones: ['2026: Pendaftaran piagam dana abadi.'],
           portrait: img,
@@ -395,7 +413,8 @@ export const FounderContentManagerPanel: React.FC<
           provenanceSummary: desc,
           restorationHistory: ['2026: Digitalisasi dan konservasi arsip.'],
           coverImage: img,
-          pages: [desc],
+          pages: cleanedPages,
+          pdfTotalPages: Math.max(100, cleanedPages.length),
         });
         break;
     }
@@ -708,23 +727,15 @@ export const FounderContentManagerPanel: React.FC<
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="quick-content-desc"
-                className="block text-xs font-bold text-slate-700 mb-1"
-              >
-                Isi / Deskripsi Konten
-              </label>
-              <textarea
-                id="quick-content-desc"
-                rows={4}
-                required
-                value={descInput}
-                onChange={(e) => setDescInput(e.target.value)}
-                placeholder="Tulis isi materi, ringkasan, atau paragraf pembuka..."
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 leading-relaxed"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="quick-content-desc"
+              label="Isi / Deskripsi Konten (Multi-Halaman)"
+              pages={descPages}
+              onChange={setDescPages}
+              rows={4}
+              placeholder="Tulis isi materi, ringkasan, atau paragraf pembuka..."
+              required
+            />
 
             <button
               type="submit"

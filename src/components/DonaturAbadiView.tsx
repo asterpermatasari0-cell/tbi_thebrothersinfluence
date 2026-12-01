@@ -32,9 +32,12 @@ import {
   filterEndowmentDonors,
   filterManuscriptDonors,
   getDonaturManuscriptPdfPageContent,
+  getEndowmentDonorPagesList,
+  getManuscriptDonorPagesList,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
+import { SanctumPaginationBar } from './SanctumPaginationBar';
 
 interface DonaturAbadiViewProps {
   activeSubmenu: DonaturAbadiSubmenuId;
@@ -93,6 +96,10 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
   // Penutup ceremonial tribute interaction
   const [lanternHonoredCount, setLanternHonoredCount] = useState<number>(108);
   const [hasSignedTribute, setHasSignedTribute] = useState<boolean>(false);
+
+  // Inline multi-page card state
+  const [donorCardPageMap, setDonorCardPageMap] = useState<Record<number, number>>({});
+  const [msCardPageMap, setMsCardPageMap] = useState<Record<number, number>>({});
 
   useEffect(() => {
     if (!activeManuscriptModal) return;
@@ -349,7 +356,31 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
                         <p className="text-xs text-slate-700">{donor.legacyContribution}</p>
                       </div>
 
-                      <p className="text-sm text-slate-700 leading-relaxed">{donor.biography}</p>
+                      {(() => {
+                        const bioPages = getEndowmentDonorPagesList(donor);
+                        const safeBioPage = Math.min(
+                          Math.max(1, donorCardPageMap[donor.id] ?? 1),
+                          bioPages.length
+                        );
+                        return (
+                          <div className="space-y-3">
+                            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                              {bioPages[safeBioPage - 1] ?? donor.biography}
+                            </p>
+                            <SanctumPaginationBar
+                              currentPage={safeBioPage}
+                              totalPages={bioPages.length}
+                              onPageChange={(p) =>
+                                setDonorCardPageMap((prev) => ({
+                                  ...prev,
+                                  [donor.id]: p,
+                                }))
+                              }
+                              compact
+                            />
+                          </div>
+                        );
+                      })()}
 
                       <blockquote className="pl-3.5 border-l-2 border-[#C59B27] italic text-xs sm:text-sm text-slate-600">
                         “{donor.motto}”
@@ -562,9 +593,31 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
                           </div>
                         </div>
 
-                        <p className="text-sm text-slate-700 leading-relaxed">
-                          {entry.provenanceSummary}
-                        </p>
+                        {(() => {
+                          const msPages = getManuscriptDonorPagesList(entry);
+                          const safeMsPage = Math.min(
+                            Math.max(1, msCardPageMap[entry.id] ?? 1),
+                            msPages.length
+                          );
+                          return (
+                            <div className="space-y-3">
+                              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                                {msPages[safeMsPage - 1] ?? entry.provenanceSummary}
+                              </p>
+                              <SanctumPaginationBar
+                                currentPage={safeMsPage}
+                                totalPages={msPages.length}
+                                onPageChange={(p) =>
+                                  setMsCardPageMap((prev) => ({
+                                    ...prev,
+                                    [entry.id]: p,
+                                  }))
+                                }
+                                compact
+                              />
+                            </div>
+                          );
+                        })()}
 
                         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                           <div className="text-xs font-mono uppercase tracking-wider text-[#141888] font-semibold">
@@ -589,7 +642,7 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
                         className="flex-1 py-2.5 px-4 rounded-xl bg-[#141888] hover:bg-[#0B0F4C] text-amber-300 text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
-                        <span>Baca Naskah (Halaman 1 dari 100)</span>
+                        <span>Baca Naskah (Halaman 1 dari {entry.pdfTotalPages})</span>
                       </button>
                       <button
                         type="button"
@@ -757,7 +810,13 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
                 <div className="p-4 sm:p-8 space-y-5 sm:space-y-6 max-h-[82vh] overflow-y-auto">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-100/80 px-3.5 sm:px-4 py-3 rounded-xl border border-slate-200">
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                      {[1, 2, 3, 10, 25, 50, 75, 100].map((p) => (
+                      {Array.from(
+                        new Set(
+                          [1, 2, 3, 10, 25, 50, 75, pdfData.totalPages].filter(
+                            (p) => p <= pdfData.totalPages
+                          )
+                        )
+                      ).map((p) => (
                         <button
                           key={p}
                           type="button"
@@ -828,7 +887,7 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-slate-800 cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        Sebelumnya
+                        Halaman Sebelumnya
                       </button>
 
                       <button
@@ -839,7 +898,7 @@ export const DonaturAbadiView: React.FC<DonaturAbadiViewProps> = ({
                         }
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#141888] hover:bg-[#0B0F4C] disabled:opacity-40 text-xs font-semibold text-amber-300 cursor-pointer"
                       >
-                        Selanjutnya ({Math.min(pdfData.totalPages, pdfData.currentPage + 1)}/
+                        Halaman Selanjutnya ({Math.min(pdfData.totalPages, pdfData.currentPage + 1)}/
                         {pdfData.totalPages})
                         <ChevronRight className="w-4 h-4" />
                       </button>

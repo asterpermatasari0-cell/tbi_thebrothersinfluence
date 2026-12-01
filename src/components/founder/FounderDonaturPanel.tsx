@@ -17,7 +17,10 @@ import {
   EternalEndowmentDonor,
   ManuscriptArchiveCategory,
   ManuscriptDonorEntry,
+  getEndowmentDonorPagesList,
+  getManuscriptDonorPagesList,
 } from '../../utils/sanctumLogic';
+import { MultiPageEditor } from './MultiPageEditor';
 
 interface FounderDonaturPanelProps {
   endowmentDonors: EternalEndowmentDonor[];
@@ -32,6 +35,7 @@ interface FounderDonaturPanelProps {
     endowmentYear: string;
     legacyContribution: string;
     biography: string;
+    pages?: string[];
     motto: string;
     milestones: string[];
     portrait: string;
@@ -49,6 +53,7 @@ interface FounderDonaturPanelProps {
     restorationHistory: string[];
     coverImage: string;
     pages: string[];
+    pdfTotalPages?: number;
   }) => void;
   onDeleteManuscriptDonor: (id: number) => void;
   onUpdateClosingTribute: (patch: Partial<ClosingTributeData>) => void;
@@ -89,7 +94,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
   const [dFund, setDFund] = useState('');
   const [dYear, setDYear] = useState('2026 – Abadi');
   const [dLegacy, setDLegacy] = useState('Dukungan Literasi & Beasiswa Abadi TBI');
-  const [dBio, setDBio] = useState('');
+  const [dPages, setDPages] = useState<string[]>(['']);
   const [dMotto, setDMotto] = useState('');
   const [dPortrait, setDPortrait] = useState<string>(ASSET_IMAGES.profil);
 
@@ -105,7 +110,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
   const [mCond, setMCond] = useState('Terkonservasi & Didigitalisasi Penuh');
   const [mSummary, setMSummary] = useState('');
   const [mCover, setMCover] = useState<string>(ASSET_IMAGES.blogManuscript);
-  const [mPageOne, setMPageOne] = useState('');
+  const [mPages, setMPages] = useState<string[]>(['']);
 
   // 3. Penutup state
   const [cTitle, setCTitle] = useState(closingTribute.title);
@@ -124,6 +129,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
 
   const handleSaveDonor = (e: React.FormEvent) => {
     e.preventDefault();
+    const firstBio = (dPages[0] || '').trim();
     onUpsertEndowmentDonor({
       editId: editDonorId,
       name: dName,
@@ -132,22 +138,24 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
       endowmentFund: dFund,
       endowmentYear: dYear,
       legacyContribution: dLegacy,
-      biography: dBio,
+      biography: firstBio,
+      pages: dPages,
       motto: dMotto,
       milestones: [`${dYear}: Pendaftaran dana abadi untuk ${dFund}.`],
       portrait: dPortrait,
     });
-    if (dName.trim() && dFund.trim() && dBio.trim()) {
+    if (dName.trim() && dFund.trim() && firstBio) {
       setEditDonorId(null);
       setDName('');
       setDFund('');
-      setDBio('');
+      setDPages(['']);
       setDMotto('');
     }
   };
 
   const handleSaveMs = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedPages = mPages.map((p) => p.trim()).filter(Boolean);
     onUpsertManuscriptDonor({
       editId: editMsId,
       manuscriptTitle: mTitle,
@@ -159,14 +167,15 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
       provenanceSummary: mSummary,
       restorationHistory: [`${mDate}: Verifikasi konservasi & katalogisasi di Sanctum TBI.`],
       coverImage: mCover,
-      pages: mPageOne.trim() ? [mPageOne.trim()] : [],
+      pages: cleanedPages,
+      pdfTotalPages: Math.max(100, cleanedPages.length),
     });
     if (mTitle.trim() && mDonor.trim() && mSummary.trim()) {
       setEditMsId(null);
       setMTitle('');
       setMDonor('');
       setMSummary('');
-      setMPageOne('');
+      setMPages(['']);
     }
   };
 
@@ -335,19 +344,15 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="don-bio" className="block text-xs font-bold text-slate-700 mb-1">
-                Biografi &amp; Kontribusi
-              </label>
-              <textarea
-                id="don-bio"
-                rows={3}
-                required
-                value={dBio}
-                onChange={(e) => setDBio(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="don-bio"
+              label="Biografi & Kontribusi Donatur (Multi-Halaman)"
+              pages={dPages}
+              onChange={setDPages}
+              rows={4}
+              placeholder="Riwayat kontribusi dan biografi donatur abadi..."
+              required
+            />
             <div className="flex items-center justify-end gap-2">
               {editDonorId !== null && (
                 <button
@@ -356,7 +361,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                     setEditDonorId(null);
                     setDName('');
                     setDFund('');
-                    setDBio('');
+                    setDPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -381,7 +386,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-amber-800">
-                    {d.tier} · {d.endowmentYear}
+                    {d.tier} · {d.endowmentYear} · {getEndowmentDonorPagesList(d).length} Hal
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">{d.name}</p>
                   <p className="text-[11px] text-slate-600 truncate">{d.endowmentFund}</p>
@@ -397,7 +402,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                       setDFund(d.endowmentFund);
                       setDYear(d.endowmentYear);
                       setDLegacy(d.legacyContribution);
-                      setDBio(d.biography);
+                      setDPages(getEndowmentDonorPagesList(d));
                       setDMotto(d.motto);
                       setDPortrait(d.portrait);
                     }}
@@ -505,18 +510,14 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="ms-p1" className="block text-xs font-bold text-slate-700 mb-1">
-                Halaman PDF 1 dari 100 (Opsional)
-              </label>
-              <textarea
-                id="ms-p1"
-                rows={2}
-                value={mPageOne}
-                onChange={(e) => setMPageOne(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-              />
-            </div>
+            <MultiPageEditor
+              textareaId="ms-p1"
+              label="Halaman PDF Naskah 1 dari 100 (Multi-Halaman)"
+              pages={mPages}
+              onChange={setMPages}
+              rows={4}
+              placeholder="Tuliskan isi Halaman 1 dari 100 salinan/transkrip naskah..."
+            />
             <div className="flex items-center justify-end gap-2">
               {editMsId !== null && (
                 <button
@@ -526,6 +527,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                     setMTitle('');
                     setMDonor('');
                     setMSummary('');
+                    setMPages(['']);
                   }}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
                 >
@@ -550,7 +552,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-[#141888]">
-                    {ms.accessionCode} · Donatur: {ms.donorName}
+                    {ms.accessionCode} · Donatur: {ms.donorName} · {getManuscriptDonorPagesList(ms).length} Hal
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">
                     {ms.manuscriptTitle}
@@ -569,7 +571,7 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                       setMCond(ms.conditionStatus);
                       setMSummary(ms.provenanceSummary);
                       setMCover(ms.coverImage);
-                      setMPageOne(ms.pages[0] || '');
+                      setMPages(getManuscriptDonorPagesList(ms));
                     }}
                     aria-label={`Edit naskah ${ms.manuscriptTitle}`}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
