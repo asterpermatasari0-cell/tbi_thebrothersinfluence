@@ -32,7 +32,7 @@ const MODULE_FILTERS: {
   label: string;
 }[] = [
   { id: 'semua', label: 'Semua Modul' },
-  { id: 'beranda', label: 'Beranda & Blog PDF' },
+  { id: 'beranda', label: 'Beranda & Artikel' },
   { id: 'katalog', label: 'Katalog Literatur' },
   { id: 'codex', label: 'Orbit Codex' },
   { id: 'kapsul', label: 'Kapsul Waktu' },
@@ -82,7 +82,7 @@ export const FounderEcosystemPanel: React.FC<FounderEcosystemPanelProps> = ({
     {
       tab: 'beranda',
       title: 'Beranda & Katalog Literatur',
-      desc: '4 Pilar Beranda, Blog PDF 1–100 & Katalog Buku',
+      desc: '4 Pilar Beranda, Artikel Blog Editorial & Katalog Buku',
       countLabel: `${snapshot.onlineBlogs.length} Blog · ${snapshot.libraryBooks.length} Buku`,
       icon: <Landmark className="w-4 h-4 text-[#141888]" />,
       publicView: 'public',

@@ -66,6 +66,7 @@ import {
   applyQuickStylePreset,
   getFormattingInlineStyle,
   getBlogPagesList,
+  getOnlineBlogArticlePages,
   getSectionPagesList,
   SystemAppearanceConfig,
 } from '../utils/sanctumLogic';
@@ -390,13 +391,13 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
     if (editingBlogId !== null) {
       const target = onlineBlogs.find((b) => b.id === editingBlogId);
       if (target) {
-        const allPages = getBlogPagesList(target);
+        const allPages = getOnlineBlogArticlePages(target);
         setBlogProgram(target.program === 'kesadaran' ? 'kesadaran' : 'online');
         setBlogPdfTotalPages(target.pdfTotalPages ?? 100);
         setBlogTitle(target.title);
         setBlogImage(target.image);
         setBlogAuthor(target.author);
-        setBlogContent(target.blog);
+        setBlogContent(allPages[0] || target.blog);
         setBlogNextPages(allPages.slice(1));
         setBlogFormatting(target.formatting ?? { ...DEFAULT_TEXT_FORMATTING });
         setFormatTarget('blog');
@@ -665,7 +666,7 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                 <div className="border-t border-slate-100 my-1 pt-1">
                   {(
                     [
-                      { id: 'beranda', label: 'Beranda, Blog PDF & Katalog Buku' },
+                      { id: 'beranda', label: 'Beranda, Artikel & Katalog Buku' },
                       { id: 'codex', label: 'Orbit Codex (Codex 01–06 & Rak Blog)' },
                       { id: 'kapsul', label: 'Kapsul Waktu (Galeri Seni & Sephirot)' },
                       { id: 'golden-dawn', label: 'Golden Dawn (Video 1–100+ & Energi Emas)' },
@@ -1439,18 +1440,19 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
           >
             <div className="pb-4 mb-5 border-b border-slate-200">
               <span className="text-xs font-serif font-bold uppercase tracking-widest text-[#5B21B6]">
-                Manajemen Blog PDF Anggota (Program Online &amp; Program Kesadaran · Halaman 1–100)
+                Manajemen Artikel Blog Anggota (Program Online &amp; Program Kesadaran · Multi-Halaman)
               </span>
               <h2 className="font-serif text-lg sm:text-xl font-bold text-slate-950 flex items-center gap-2 mt-0.5">
                 <PenTool className="w-5 h-5 text-[#5B21B6]" />
                 {editingBlogId !== null
-                  ? 'Perbarui Dokumen Blog PDF Anggota'
-                  : 'Tambahkan Dokumen Blog PDF Baru (Halaman 1–100)'}
+                  ? 'Perbarui Artikel Blog Anggota'
+                  : 'Tambahkan Artikel Blog Baru (Multi-Halaman)'}
               </h2>
               <p className="text-xs text-slate-500">
-                Kelola 4 blog per halaman untuk <strong>Program Online</strong>{' '}
-                maupun <strong>Program Kesadaran</strong> dalam format PDF
-                (Halaman 1–100) secara pribadi dari Dasbor Pendiri ini.
+                Kelola artikel kajian editorial untuk{' '}
+                <strong>Program Online</strong> maupun{' '}
+                <strong>Program Kesadaran</strong> (dengan dukungan
+                multi-halaman) secara pribadi dari Dasbor Pendiri ini.
               </p>
             </div>
 
@@ -1476,10 +1478,10 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                     className="w-full bg-slate-50 border border-slate-300 focus:border-[#141888] rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none"
                   >
                     <option value="online">
-                      Program Online (4 Blog PDF / Halaman)
+                      Program Online (Artikel Editorial)
                     </option>
                     <option value="kesadaran">
-                      Program Kesadaran (4 Blog PDF / Halaman)
+                      Program Kesadaran (Artikel Editorial)
                     </option>
                   </select>
                 </div>
@@ -1488,7 +1490,7 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                     htmlFor="blogPdfPagesInput"
                     className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1"
                   >
-                    Rentang Halaman PDF (Misal: 100)
+                    Total Halaman Artikel (Misal: 100)
                   </label>
                   <input
                     id="blogPdfPagesInput"
@@ -1512,7 +1514,7 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                   htmlFor="blogTitleInput"
                   className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1"
                 >
-                  Judul Blog PDF Anggota
+                  Judul Artikel Blog Anggota
                 </label>
                 <input
                   id="blogTitleInput"
@@ -1704,16 +1706,16 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
               </div>
             </form>
 
-            {/* Daftar Dokumen Blog PDF Anggota (Program Online & Program Kesadaran) */}
+            {/* Daftar Artikel Blog Anggota (Program Online & Program Kesadaran) */}
             <div className="mt-7 pt-5 border-t border-slate-200">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                Daftar Dokumen Blog PDF Saat Ini ({onlineBlogs.length} Blog ·
-                Program Online &amp; Program Kesadaran · Halaman 1–100 PDF)
+                Daftar Artikel Blog Saat Ini ({onlineBlogs.length} Artikel ·
+                Program Online &amp; Program Kesadaran)
               </h3>
               <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
                 {onlineBlogs.map((item) => {
                   const pagesCount = getBlogPagesList(item).length;
-                  const pdfPages = item.pdfTotalPages ?? 100;
+                  const articleDisplayCount = getOnlineBlogArticlePages(item).length;
                   const isKesadaran = item.program === 'kesadaran';
                   return (
                     <div
@@ -1746,7 +1748,7 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                                 : 'Program Online'}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>Halaman 1–{pdfPages} PDF</span>
+                            <span>{articleDisplayCount} Halaman Artikel</span>
                             <span aria-hidden="true">·</span>
                             <span
                               className={`inline-flex items-center gap-0.5 font-semibold ${

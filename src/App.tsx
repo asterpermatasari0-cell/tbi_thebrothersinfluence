@@ -112,7 +112,7 @@ import { GoldenDawnView } from './components/GoldenDawnView';
 import { DonaturAbadiView } from './components/DonaturAbadiView';
 import { FounderAdminView } from './components/FounderAdminView';
 import { MemberActivationView } from './components/MemberActivationView';
-import { BlogReaderModal, InteractiveFooterModal } from './components/Modals';
+import { InteractiveFooterModal } from './components/Modals';
 import { Footer } from './components/Footer';
 
 const STORAGE_KEYS = {
@@ -857,6 +857,7 @@ export default function App() {
   };
 
   const handleNavigateSection = (sectionId: string) => {
+    setReadingBlogId(null);
     navigate('/');
     setTimeout(() => {
       const el = document.getElementById(sectionId);
@@ -1477,11 +1478,6 @@ export default function App() {
     );
   };
 
-  const readingBlog =
-    readingBlogId !== null
-      ? onlineBlogs.find((b) => b.id === readingBlogId) || null
-      : null;
-
   const renderFooter = () => (
     <Footer
       onOpenBlogPublisher={handleOpenBlogPublisher}
@@ -1489,6 +1485,7 @@ export default function App() {
       onOpenLegalPolicy={(policy) => setActiveLegalPolicy(policy)}
       activeLanguage={activeLanguage}
       onChangeLanguage={handleChangeLanguage}
+      onNavigateBeranda={() => setReadingBlogId(null)}
     />
   );
 
@@ -1503,14 +1500,19 @@ export default function App() {
           path="/"
           element={
             <BlurredSanctumGate>
-              <Header activeLanguage={activeLanguage} />
+              <Header
+                activeLanguage={activeLanguage}
+                onNavigateBeranda={() => setReadingBlogId(null)}
+              />
               <PublicSanctumView
                 sectionData={sectionData}
                 onlineBlogs={onlineBlogs}
                 libraryBooks={libraryBooks}
+                activeReadingBlogId={readingBlogId}
                 onQuickEditSection={handleQuickEditSection}
                 onOpenBlogPublisher={handleOpenBlogPublisher}
                 onReadBlog={(id) => setReadingBlogId(id)}
+                onCloseReadingBlog={() => setReadingBlogId(null)}
                 onToggleReadBlog={(id, forceRead) =>
                   handleToggleReadBlog(id, forceRead)
                 }
@@ -1535,7 +1537,10 @@ export default function App() {
           path="/member/*"
           element={
             <BlurredSanctumGate>
-              <Header activeLanguage={activeLanguage} />
+              <Header
+                activeLanguage={activeLanguage}
+                onNavigateBeranda={() => setReadingBlogId(null)}
+              />
               <Routes>
                 <Route
                   path="/"
@@ -1709,12 +1714,6 @@ export default function App() {
         {/* Fallback unknown route */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-
-      <BlogReaderModal
-        blog={readingBlog}
-        onClose={() => setReadingBlogId(null)}
-        onMarkAsRead={(blogId) => handleToggleReadBlog(blogId, true)}
-      />
 
       <InteractiveFooterModal
         activeLegalPolicy={activeLegalPolicy}

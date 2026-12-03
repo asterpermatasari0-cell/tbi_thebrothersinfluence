@@ -165,6 +165,8 @@ export interface OnlineBlog {
   pdfTotalPages?: number;
   pdfDocumentCode?: string;
   nextPages?: string[];
+  pdfOpeningPages?: string[];
+  pages?: string[];
   readByMember?: boolean;
   formatting?: TextFormattingConfig;
 }
@@ -671,15 +673,15 @@ export const DEFAULT_SECTION_DATA: SectionDataMap = {
     formatting: { ...DEFAULT_TEXT_FORMATTING },
   },
   online: {
-    title: 'Program Online — Kurikulum Digital & Naskah PDF Anggota',
+    title: 'Program Online — Kurikulum Digital & Artikel Kajian Anggota',
     image: ASSET_IMAGES.blogManuscript,
-    desc: 'Program Online The Brothers Influence menghadirkan kurikulum literasi daring terstruktur dengan 4 blog yang dapat dibaca anggota per halaman blog. Setiap publikasi disajikan dalam format dokumen naskah PDF utuh (Halaman 1–100) agar anggota dapat menyelami kajian filsafat, sains, dan sejarah peradaban secara mendalam.',
+    desc: 'Program Online The Brothers Influence menghadirkan kurikulum literasi daring terstruktur dalam sajian artikel editorial pilihan. Setiap kajian disusun berjenjang dan multi-halaman agar anggota dapat menyelami filsafat, sains, dan sejarah peradaban secara mendalam di ruang baca penuh.',
     formatting: { ...DEFAULT_TEXT_FORMATTING },
   },
   kesadaran: {
     title: 'Program Kesadaran — Alkimia Pikiran, Kontemplasi Diri & Kebangkitan Batin',
     image: ASSET_IMAGES.kesadaran,
-    desc: 'Program Kesadaran memadukan kecerdasan intelektual dengan kejernihan batin melalui 4 blog yang dapat dibaca anggota per halaman blog. Setiap modul kontemplasi disusun sebagai dokumen PDF lengkap (Halaman 1–100) yang menuntun penguasaan diri, keheningan sadar, dan kebijaksanaan hidup.',
+    desc: 'Program Kesadaran memadukan kecerdasan intelektual dengan kejernihan batin melalui rangkaian artikel kontemplatif multi-halaman yang menuntun penguasaan diri, keheningan sadar, dan kebijaksanaan hidup.',
     formatting: { ...DEFAULT_TEXT_FORMATTING },
   },
   visimisi: {
@@ -1182,6 +1184,94 @@ export function getBlogPagesList(blog: OnlineBlog): string[] {
           `Halaman Selanjutnya 03 — Sintesis & Refleksi Anggota:\nSebagai halaman penutup bacaan wajib anggota, catatlah intisari pemikiran dari karya ${blog.author} ini dan wujudkan dalam dialektika serta tindakan nyata sehari-hari.`,
         ];
   return [mainPage, ...extra];
+}
+
+export function getOnlineBlogArticlePages(blog: OnlineBlog): string[] {
+  const cleanList = (arr?: string[]): string[] =>
+    Array.isArray(arr)
+      ? arr.map((p) => (typeof p === 'string' ? p.trim() : '')).filter(Boolean)
+      : [];
+
+  const primary = typeof blog.blog === 'string' ? blog.blog.trim() : '';
+  const nextList = cleanList(blog.nextPages);
+  const pagesList = cleanList(blog.pages);
+  const openingList = cleanList(blog.pdfOpeningPages);
+
+  if (primary) {
+    if (nextList.length > 0) {
+      return [primary, ...nextList];
+    }
+    if (pagesList.length > 0) {
+      const rest = pagesList[0] === primary ? pagesList.slice(1) : pagesList;
+      return [primary, ...rest];
+    }
+    if (openingList.length > 0) {
+      const rest =
+        openingList[0] === primary ? openingList.slice(1) : openingList;
+      return [primary, ...rest];
+    }
+    return [primary];
+  }
+
+  if (pagesList.length > 0) {
+    return nextList.length > 0 ? [pagesList[0], ...nextList] : pagesList;
+  }
+
+  if (openingList.length > 0) {
+    return nextList.length > 0 ? [openingList[0], ...nextList] : openingList;
+  }
+
+  return nextList.length > 0 ? nextList : [''];
+}
+
+export function getOnlineBlogExcerpt(blog: OnlineBlog): string {
+  const pages = getOnlineBlogArticlePages(blog);
+  const firstPage = pages[0] || '';
+  const paragraphs = firstPage
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return paragraphs[0] || firstPage;
+}
+
+export function getOnlineBlogArticleContent(
+  blog: OnlineBlog,
+  requestedPage: number
+): {
+  currentPage: number;
+  totalPages: number;
+  pages: string[];
+  body: string;
+  paragraphs: string[];
+  programLabel: string;
+  documentCode: string;
+} {
+  const pages = getOnlineBlogArticlePages(blog);
+  const totalPages = Math.max(1, pages.length);
+  const currentPage = Math.min(
+    Math.max(1, Math.floor(requestedPage || 1)),
+    totalPages
+  );
+  const body = pages[currentPage - 1] ?? '';
+  const paragraphs = body
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const isKesadaran = blog.program === 'kesadaran';
+  const programLabel = isKesadaran ? 'Program Kesadaran' : 'Program Online';
+  const documentCode =
+    blog.pdfDocumentCode ||
+    `ART-${isKesadaran ? 'KSD' : 'ONL'}-${blog.id}.TBI`;
+
+  return {
+    currentPage,
+    totalPages,
+    pages,
+    body,
+    paragraphs: paragraphs.length > 0 ? paragraphs : [body],
+    programLabel,
+    documentCode,
+  };
 }
 
 export function appendBlogNextPage(
@@ -5429,14 +5519,14 @@ export const FOUNDER_CONTENT_SUBMENU_ITEMS: {
     key: 'blog-online',
     label: 'Blog Program Online',
     moduleName: 'Beranda',
-    description: 'Artikel PDF Program Online (Halaman 1–100)',
+    description: 'Artikel Editorial Program Online (Multi-Halaman)',
     targetAdminTab: 'beranda',
   },
   {
     key: 'blog-kesadaran',
     label: 'Blog Program Kesadaran',
     moduleName: 'Beranda',
-    description: 'Artikel PDF Kurikulum Kesadaran (Halaman 1–100)',
+    description: 'Artikel Editorial Kurikulum Kesadaran (Multi-Halaman)',
     targetAdminTab: 'beranda',
   },
   {

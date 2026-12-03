@@ -26,6 +26,9 @@ import {
   addCodexBlogEntry,
   getCodexPaginationState,
   getBlogPagesList,
+  getOnlineBlogArticlePages,
+  getOnlineBlogExcerpt,
+  getOnlineBlogArticleContent,
   toggleBlogReadStatus,
   appendBlogNextPage,
   removeBlogNextPage,
@@ -1218,7 +1221,62 @@ test('Multi-page authoring (+ Tambah Halaman Selanjutnya) persists pages and upd
   }
 });
 
+test('Editorial Beranda article helpers load blog, nextPages, pages, and legacy pdfOpeningPages seamlessly', () => {
+  // 1. Standard article with blog + nextPages
+  const standard = DEFAULT_ONLINE_BLOGS[0];
+  const standardPages = getOnlineBlogArticlePages(standard);
+  assert.equal(standardPages.length, 3);
+  assert.equal(standardPages[0], standard.blog.trim());
+  assert.ok(getOnlineBlogExcerpt(standard).startsWith('Di tengah derasnya arus'));
 
+  const page2 = getOnlineBlogArticleContent(standard, 2);
+  assert.equal(page2.currentPage, 2);
+  assert.equal(page2.totalPages, 3);
+  assert.equal(page2.programLabel, 'Program Online');
+  assert.ok(page2.body.includes('Struktur Hermeneutika'));
 
+  // Clamping out-of-bounds page numbers
+  const clamped = getOnlineBlogArticleContent(standard, 999);
+  assert.equal(clamped.currentPage, 3);
 
+  // 2. Legacy article with blog + pdfOpeningPages (no nextPages)
+  const legacyWithOpening = {
+    ...standard,
+    id: 9901,
+    blog: 'Paragraf pembuka lama.',
+    nextPages: undefined,
+    pdfOpeningPages: ['Paragraf pembuka lama.', 'Halaman kedua dari format lama.', 'Halaman ketiga lama.'],
+  };
+  assert.deepEqual(getOnlineBlogArticlePages(legacyWithOpening), [
+    'Paragraf pembuka lama.',
+    'Halaman kedua dari format lama.',
+    'Halaman ketiga lama.',
+  ]);
 
+  // 3. Legacy article storing all pages only inside pdfOpeningPages (empty blog)
+  const legacyOnlyOpening = {
+    ...standard,
+    id: 9902,
+    program: 'kesadaran' as const,
+    blog: '',
+    nextPages: undefined,
+    pdfOpeningPages: ['Pembuka lama.\n\nParagraf kedua.', 'Lanjutan lama.'],
+  };
+  const legacyContent = getOnlineBlogArticleContent(legacyOnlyOpening, 1);
+  assert.equal(legacyContent.totalPages, 2);
+  assert.equal(legacyContent.programLabel, 'Program Kesadaran');
+  assert.equal(legacyContent.paragraphs.length, 2);
+  assert.equal(getOnlineBlogExcerpt(legacyOnlyOpening), 'Pembuka lama.');
+
+  // 4. Single-page article with only blog string
+  const singlePage = {
+    ...standard,
+    id: 9903,
+    blog: 'Artikel satu halaman tanpa lanjutan.',
+    nextPages: [],
+    pdfOpeningPages: undefined,
+  };
+  assert.deepEqual(getOnlineBlogArticlePages(singlePage), [
+    'Artikel satu halaman tanpa lanjutan.',
+  ]);
+});

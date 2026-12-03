@@ -26,6 +26,7 @@ import {
   OnlineBlog,
   ProgramCategory,
   SephirotBlogEntry,
+  getOnlineBlogArticlePages,
   getVisibleGoldenDawnVideoEpisodes,
 } from '../../utils/sanctumLogic';
 import { MultiPageEditor } from './MultiPageEditor';
@@ -440,7 +441,7 @@ export const FounderContentManagerPanel: React.FC<
           .map((b) => ({
             idKey: `bo-${b.id}`,
             title: b.title,
-            meta: `${b.author} · ${b.date} · ${b.pdfTotalPages ?? 100} Hal PDF`,
+            meta: `${b.author} · ${b.date} · ${getOnlineBlogArticlePages(b).length} Halaman Artikel`,
             onDelete: () => props.onDeleteBlog(b.id),
           }));
         break;
@@ -450,7 +451,7 @@ export const FounderContentManagerPanel: React.FC<
           .map((b) => ({
             idKey: `bk-${b.id}`,
             title: b.title,
-            meta: `${b.author} · ${b.date} · ${b.pdfTotalPages ?? 100} Hal PDF`,
+            meta: `${b.author} · ${b.date} · ${getOnlineBlogArticlePages(b).length} Halaman Artikel`,
             onDelete: () => props.onDeleteBlog(b.id),
           }));
         break;

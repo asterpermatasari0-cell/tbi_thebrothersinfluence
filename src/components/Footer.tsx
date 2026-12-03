@@ -37,6 +37,7 @@ interface FooterProps {
   onOpenLegalPolicy: (policy: LegalPolicyKey) => void;
   activeLanguage: SiteLanguage;
   onChangeLanguage: (lang: SiteLanguage) => void;
+  onNavigateBeranda?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -45,6 +46,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenLegalPolicy,
   activeLanguage,
   onChangeLanguage,
+  onNavigateBeranda,
 }) => {
   const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState<
@@ -76,6 +78,7 @@ export const Footer: React.FC<FooterProps> = ({
 
   const handleBerandaHashClick = (e: React.MouseEvent, sectionId: string) => {
     e.preventDefault();
+    onNavigateBeranda?.();
     navigate('/');
     setTimeout(() => {
       const el = document.getElementById(sectionId);
@@ -136,6 +139,10 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <Link
                   to="/"
+                  onClick={() => {
+                    onNavigateBeranda?.();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                   className="hover:text-[#141888] font-bold text-slate-900 transition"
                 >
                   Beranda
@@ -158,7 +165,7 @@ export const Footer: React.FC<FooterProps> = ({
                   onClick={(e) => handleBerandaHashClick(e, 'program-online')}
                   className="hover:text-[#141888] transition"
                 >
-                  Program Online (4 Blog PDF / Hal)
+                  Program Online (Artikel Kajian)
                 </a>
               </li>
               <li>
@@ -169,7 +176,7 @@ export const Footer: React.FC<FooterProps> = ({
                   }
                   className="hover:text-[#5B21B6] transition"
                 >
-                  Program Kesadaran (4 Blog PDF / Hal)
+                  Program Kesadaran (Artikel Batin)
                 </a>
               </li>
               <li>

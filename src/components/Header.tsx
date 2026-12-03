@@ -41,9 +41,13 @@ import {
 
 interface HeaderProps {
   activeLanguage: SiteLanguage;
+  onNavigateBeranda?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
+export const Header: React.FC<HeaderProps> = ({
+  activeLanguage,
+  onNavigateBeranda,
+}) => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -151,6 +155,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
     e.preventDefault();
     setBerandaDropdownOpen(false);
     setMobileMenuOpen(false);
+    onNavigateBeranda?.();
     if (location.pathname !== '/') {
       navigate('/');
       setTimeout(() => {
@@ -158,8 +163,10 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
         if (el) el.scrollIntoView({ behavior: 'smooth' });
       }, 120);
     } else {
-      const el = document.getElementById(sectionId);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      setTimeout(() => {
+        const el = document.getElementById(sectionId);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
     }
   };
 
@@ -176,7 +183,10 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
           {/* Zone 1: Horizontal TBI Brand Logo */}
           <Link
             to="/"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={() => {
+              onNavigateBeranda?.();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className="flex items-center gap-2 sm:gap-2.5 group focus:outline-none min-w-0 shrink sm:shrink-0"
           >
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-[6px] bg-[#0B1942] flex items-center justify-center shadow-[0_6px_18px_rgba(11,25,66,0.22)] group-hover:bg-[#141888] transition-colors shrink-0 border border-[#D4AF37]/30">
@@ -207,6 +217,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 type="button"
                 aria-expanded={berandaDropdownOpen}
                 onClick={() => {
+                  onNavigateBeranda?.();
                   navigate('/');
                   handleTriggerToggle('beranda', berandaDropdownOpen);
                 }}
@@ -273,7 +284,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                         Program Online
                       </p>
                       <p className="text-xs text-slate-500">
-                        4 Blog Anggota / Halaman (Halaman 1–100 PDF)
+                        Artikel Kajian &amp; Kurikulum Digital
                       </p>
                     </div>
                   </a>
@@ -291,7 +302,7 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                         Program Kesadaran
                       </p>
                       <p className="text-xs text-slate-500">
-                        4 Blog Anggota / Halaman (Halaman 1–100 PDF)
+                        Artikel Kontemplasi &amp; Kesadaran Batin
                       </p>
                     </div>
                   </a>
@@ -852,15 +863,15 @@ export const Header: React.FC<HeaderProps> = ({ activeLanguage }) => {
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-medium text-slate-800"
               >
                 <BookOpenCheck className="w-4 h-4 text-[#141888]" /> Program
-                Online (4 Blog / Halaman PDF)
+                Online (Artikel Kajian)
               </a>
               <a
                 href="#program-kesadaran"
                 onClick={(e) => handleBerandaClick(e, 'program-kesadaran')}
                 className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-white text-sm font-medium text-slate-800"
               >
-                <Eye className="w-4 h-4 text-[#5B21B6]" /> Program Kesadaran (4
-                Blog / Halaman PDF)
+                <Eye className="w-4 h-4 text-[#5B21B6]" /> Program Kesadaran
+                (Artikel Batin)
               </a>
               <a
                 href="#visi-misi"
