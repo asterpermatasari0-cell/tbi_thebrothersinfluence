@@ -1133,25 +1133,30 @@ export const PublicSanctumView: React.FC<PublicSanctumViewProps> = ({
                   key={book.id}
                   className="h-full p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 flex flex-col justify-between"
                 >
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-sans tabular-nums">
-                      <span className="font-semibold text-amber-800">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                      <span className="px-2.5 py-1 rounded bg-[#FBF9F5] border border-[#D4AF37]/40 text-amber-800 text-[10px] font-serif font-bold uppercase tracking-wider truncate max-w-[60%]">
                         {book.category}
                       </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{book.year}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono text-slate-400">
+                      <span className="px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-mono font-semibold whitespace-nowrap shrink-0 tabular-nums">
                         {book.accession}
                       </span>
                     </div>
-                    <h3 className="font-serif font-bold text-lg text-[#0B1942] leading-snug line-clamp-2">
-                      {book.title}
-                    </h3>
-                    <p className="text-xs text-slate-600">
-                      Penulis:{' '}
-                      <strong className="text-slate-900">{book.author}</strong>
-                    </p>
+
+                    <div className="space-y-2">
+                      <h3 className="font-serif font-bold text-lg text-[#0B1942] leading-snug line-clamp-2">
+                        {book.title}
+                      </h3>
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                        <span className="truncate">
+                          Penulis:{' '}
+                          <strong className="text-slate-900">{book.author}</strong>
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
+                          {book.year}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                   <div className="mt-6 pt-4 border-t border-slate-200/70 flex items-center justify-between text-xs">
                     <span className="text-emerald-700 font-semibold flex items-center gap-1.5">

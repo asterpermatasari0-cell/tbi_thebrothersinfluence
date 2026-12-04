@@ -33,6 +33,10 @@ import {
 import { supabase } from '../lib/supabaseClient';
 import {
   SiteLanguage,
+  OrbitCodexSectionId,
+  KapsulWaktuSubmenuId,
+  GoldenDawnSubmenuId,
+  DonaturAbadiSubmenuId,
   ORBIT_CODEX_SUBMENU,
   KAPSUL_WAKTU_SUBMENU,
   GOLDEN_DAWN_SUBMENU,
@@ -42,11 +46,21 @@ import {
 interface HeaderProps {
   activeLanguage: SiteLanguage;
   onNavigateBeranda?: () => void;
+  onNavigateOrbitCodexFront?: () => void;
+  onNavigateCodexSection?: (sectionId: OrbitCodexSectionId) => void;
+  onNavigateKapsulWaktu?: (submenuId: KapsulWaktuSubmenuId) => void;
+  onNavigateGoldenDawn?: (submenuId: GoldenDawnSubmenuId) => void;
+  onNavigateDonaturAbadi?: (submenuId: DonaturAbadiSubmenuId) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   activeLanguage,
   onNavigateBeranda,
+  onNavigateOrbitCodexFront,
+  onNavigateCodexSection,
+  onNavigateKapsulWaktu,
+  onNavigateGoldenDawn,
+  onNavigateDonaturAbadi,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -339,7 +353,10 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Link
                 to="/member/orbit-codex"
-                onClick={() => handleTriggerToggle('codex', codexDropdownOpen)}
+                onClick={() => {
+                  onNavigateOrbitCodexFront?.();
+                  handleTriggerToggle('codex', codexDropdownOpen);
+                }}
                 className={`py-2 text-[13px] 2xl:text-sm font-semibold flex items-center gap-1 2xl:gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isCodexActive
                     ? 'text-[#5B21B6]'
@@ -387,7 +404,10 @@ export const Header: React.FC<HeaderProps> = ({
                           )}
                           <Link
                             to="/member/orbit-codex"
-                            onClick={() => setCodexDropdownOpen(false)}
+                            onClick={() => {
+                              setCodexDropdownOpen(false);
+                              onNavigateCodexSection?.(item.id);
+                            }}
                             className="flex items-start gap-3 p-2 rounded-xl transition hover:bg-slate-50 group"
                           >
                             <div
@@ -442,7 +462,10 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Link
                 to="/member/kapsul-waktu"
-                onClick={() => handleTriggerToggle('kapsul', kapsulDropdownOpen)}
+                onClick={() => {
+                  handleTriggerToggle('kapsul', kapsulDropdownOpen);
+                  onNavigateKapsulWaktu?.('apa-itu-kapsul-waktu');
+                }}
                 className={`py-2 text-[13px] 2xl:text-sm font-semibold flex items-center gap-1 2xl:gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isKapsulActive
                     ? 'text-[#141888]'
@@ -471,7 +494,7 @@ export const Header: React.FC<HeaderProps> = ({
                       Kapsul Waktu · Kunci Standardisasi
                     </span>
                     <span className="font-semibold text-[#5B21B6]">
-                      PDF Setiap Fitur
+                      Kajian Multi-Halaman
                     </span>
                   </div>
 
@@ -485,13 +508,16 @@ export const Header: React.FC<HeaderProps> = ({
                           {idx === 7 && (
                             <div className="px-3 pt-2 pb-1 border-t border-slate-100 mt-1 flex items-center justify-between text-[11px] text-slate-400">
                               <span className="font-serif font-bold uppercase tracking-wider text-[#5B21B6]">
-                                Halaman Fitur Khusus (Web Terpisah &amp; PDF)
+                                Halaman Fitur Khusus (Kuratorial &amp; Sephirot)
                               </span>
                             </div>
                           )}
                           <Link
                             to="/member/kapsul-waktu"
-                            onClick={() => setKapsulDropdownOpen(false)}
+                            onClick={() => {
+                              setKapsulDropdownOpen(false);
+                              onNavigateKapsulWaktu?.(item.id);
+                            }}
                             className="flex items-start gap-3 p-2 rounded-xl transition hover:bg-slate-50 group"
                           >
                             <div
@@ -583,7 +609,10 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <Link
                       to="/member/golden-dawn"
-                      onClick={() => setGoldenDawnDropdownOpen(false)}
+                      onClick={() => {
+                        setGoldenDawnDropdownOpen(false);
+                        onNavigateGoldenDawn?.('apa-itu-golden-dawn');
+                      }}
                       className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                     >
                       Buka Beranda Golden Dawn
@@ -615,7 +644,10 @@ export const Header: React.FC<HeaderProps> = ({
                           )}
                           <Link
                             to="/member/golden-dawn"
-                            onClick={() => setGoldenDawnDropdownOpen(false)}
+                            onClick={() => {
+                              setGoldenDawnDropdownOpen(false);
+                              onNavigateGoldenDawn?.(item.id);
+                            }}
                             className="flex items-start gap-3.5 p-2.5 rounded-xl transition-colors hover:bg-slate-50 group"
                           >
                             <div className="w-8 h-8 rounded-lg bg-[#141888]/10 text-[#141888] flex items-center justify-center shrink-0 group-hover:bg-[#141888] group-hover:text-white transition-colors mt-0.5">
@@ -691,7 +723,10 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <Link
                       to="/member/donatur-abadi"
-                      onClick={() => setDonaturDropdownOpen(false)}
+                      onClick={() => {
+                        setDonaturDropdownOpen(false);
+                        onNavigateDonaturAbadi?.('profil-donatur');
+                      }}
                       className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Buka Profil Donatur
@@ -711,7 +746,10 @@ export const Header: React.FC<HeaderProps> = ({
                         <Link
                           key={item.id}
                           to="/member/donatur-abadi"
-                          onClick={() => setDonaturDropdownOpen(false)}
+                          onClick={() => {
+                            setDonaturDropdownOpen(false);
+                            onNavigateDonaturAbadi?.(item.id);
+                          }}
                           className="flex items-start gap-3.5 p-2.5 rounded-xl transition-colors hover:bg-slate-50 group"
                         >
                           <div className="w-8 h-8 rounded-lg bg-[#141888]/10 text-[#141888] flex items-center justify-center shrink-0 group-hover:bg-[#141888] group-hover:text-white transition-colors mt-0.5">
@@ -899,7 +937,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <Link
                   key={item.id}
                   to="/member/orbit-codex"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigateCodexSection?.(item.id);
+                  }}
                   className="flex items-center gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <Layers className="w-3.5 h-3.5 text-[#5B21B6] shrink-0" />
@@ -918,7 +959,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <Link
                   key={item.id}
                   to="/member/kapsul-waktu"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigateKapsulWaktu?.(item.id);
+                  }}
                   className="flex items-center gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
@@ -937,7 +981,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <Link
                   key={item.id}
                   to="/member/golden-dawn"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigateGoldenDawn?.(item.id);
+                  }}
                   className="flex items-center gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <Sun className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
@@ -956,7 +1003,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <Link
                   key={item.id}
                   to="/member/donatur-abadi"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigateDonaturAbadi?.(item.id);
+                  }}
                   className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white text-xs sm:text-sm font-semibold text-slate-800"
                 >
                   <span className="flex items-center gap-2">

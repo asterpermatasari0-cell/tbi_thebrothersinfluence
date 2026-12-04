@@ -14,9 +14,6 @@ import {
   Layers,
   BookMarked,
   SlidersHorizontal,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
   Crown,
 } from 'lucide-react';
 import {
@@ -32,11 +29,14 @@ import {
   DEFAULT_CODEX_VOLUMES,
   ASSET_IMAGES,
   filterCodexBlogs,
-  getCodexPaginationState,
+  getCodexVolumeReaderState,
   getCodexBlogPagesList,
+  getCodexBlogExcerpt,
+  getCodexBlogReaderState,
 } from '../utils/sanctumLogic';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
 import { SanctumPaginationBar } from './SanctumPaginationBar';
+import { ResilientImage } from './ResilientImage';
 
 interface OrbitCodexViewProps {
   activeCodexPage: OrbitCodexPageMode;
@@ -55,6 +55,7 @@ interface OrbitCodexViewProps {
   onNavigatePublicTarget?: (view: MainViewMode, subTarget?: string) => void;
   fontScale?: number;
   onChangeFontScale?: (scale: number) => void;
+  resetSignal?: number;
 }
 
 export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
@@ -68,6 +69,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
   onNavigatePublicTarget,
   fontScale = 1,
   onChangeFontScale,
+  resetSignal,
 }) => {
   const [selectedCodexFilter, setSelectedCodexFilter] = useState<string>('Semua');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -75,13 +77,13 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
   const [readingEntryPage, setReadingEntryPage] = useState<number>(1);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
 
-  // Internal page index (0 = Halaman 01, 1 = Halaman 02, ...) inside each Codex 01-06
-  const [currentCodexSubPage, setCurrentCodexSubPage] = useState<number>(0);
+  // 1-based page index inside each Volume Codex (connected to pages[] / chapters[])
+  const [currentVolumePage, setCurrentVolumePage] = useState<number>(1);
 
-  // Member reading comfort states for dedicated Codex 01-06 pages
+  // Member reading comfort controls
   const [readerFontSize, setReaderFontSize] = useState<'normal' | 'large' | 'xlarge'>('large');
-  const [readerPaperTone, setReaderPaperTone] = useState<'pure' | 'warm'>('warm');
-  const [readerLineSpacing, setReaderLineSpacing] = useState<'relaxed' | 'spacious'>('spacious');
+  const [readerPaperTone, setReaderPaperTone] = useState<'pure' | 'warm'>('pure');
+  const [readerLineSpacing, setReaderLineSpacing] = useState<'relaxed' | 'spacious'>('relaxed');
 
   const [newCodexCode, setNewCodexCode] = useState<string>('Codex 01');
   const [newTitle, setNewTitle] = useState<string>('');
@@ -89,16 +91,21 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
   const [newImage, setNewImage] = useState<string>(ASSET_IMAGES.blogManuscript);
   const [newContent, setNewContent] = useState<string>('');
 
-  // Reset internal page back to Halaman 01 whenever switching Codex volume
+  // Reset sub-page & active article reader when switching Codex views or clicking Orbit Codex reset
   useEffect(() => {
-    setCurrentCodexSubPage(0);
-  }, [activeCodexPage]);
+    setCurrentVolumePage(1);
+    setReadingEntry(null);
+  }, [activeCodexPage, resetSignal]);
 
   useEffect(() => {
     setReadingEntryPage(1);
   }, [readingEntry?.id]);
 
-  const scrollToReaderTop = () => {
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollToReaderColumn = () => {
     setTimeout(() => {
       const el = document.getElementById('codexManuscriptReader');
       if (el) {
@@ -107,6 +114,25 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }, 40);
+  };
+
+  const handleOpenBlogReader = (entry: CodexBlogEntry) => {
+    setReadingEntry(entry);
+    setReadingEntryPage(1);
+    scrollToTop();
+  };
+
+  const handleOpenVolumeReader = (volumeId: CodexVolumeId) => {
+    setReadingEntry(null);
+    setCurrentVolumePage(1);
+    onNavigateCodexSection(volumeId);
+    scrollToTop();
+  };
+
+  const handleBackToOrbitCodexCatalog = () => {
+    setReadingEntry(null);
+    onNavigateCodexSection('rak-blog-codex');
+    scrollToTop();
   };
 
   const filteredBlogs = filterCodexBlogs(
@@ -168,7 +194,373 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
     }
   };
 
-  // Dedicated Page View for Codex 01 through Codex 06
+  const proseSizeClass =
+    readerFontSize === 'normal'
+      ? 'text-base'
+      : readerFontSize === 'large'
+      ? 'text-lg'
+      : 'text-xl';
+
+  const proseLeadingClass =
+    readerLineSpacing === 'spacious' ? 'leading-[1.9]' : 'leading-relaxed';
+
+  const paperBgClass =
+    readerPaperTone === 'warm'
+      ? 'bg-[#FBF9F5] border-[#D4AF37]/40'
+      : 'bg-white border-slate-200/80';
+
+  // Shared luxury editorial card renderer for BOTH CodexVolume & CodexBlogEntry
+  const renderVolumeEditorialCard = (vol: CodexVolume) => {
+    const volState = getCodexVolumeReaderState(vol, 1);
+
+    return (
+      <article
+        key={vol.id}
+        id={`codex-volume-card-${vol.id}`}
+        className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group"
+      >
+        {/* Cover Image (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden rounded-t-2xl border-b border-slate-100">
+          <ResilientImage
+            src={vol.image}
+            alt={vol.title}
+            fallbackLabel={vol.code}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+        </div>
+
+        {/* Card Content Body */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            {/* Archive Code & Orbit Domain Badge (uppercase tracking-widest gold/navy) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest">
+                  {vol.accession}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800">
+                  {vol.orbitDomain}
+                </span>
+              </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                {volState.totalPages} Hal
+              </span>
+            </div>
+
+            {/* Serif Title & Subtitle (entire card clickable via stretched button) */}
+            <div className="space-y-1.5">
+              <h3 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenVolumeReader(vol.id)}
+                  className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                >
+                  {vol.title}
+                </button>
+              </h3>
+              <p className="font-serif text-xs font-semibold text-[#141888] line-clamp-1">
+                {vol.subtitle}
+              </p>
+            </div>
+
+            {/* Short Excerpt from Summary */}
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {vol.summary}
+            </p>
+          </div>
+
+          {/* Code & Buka Naskah Codex -> CTA */}
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-xs font-serif font-bold text-slate-700 truncate">
+              {vol.code}
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Buka Naskah Codex</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  const renderBlogEditorialCard = (entry: CodexBlogEntry) => {
+    const blogMeta = getCodexBlogReaderState(entry, codexVolumes, 1);
+    const excerpt = getCodexBlogExcerpt(entry);
+
+    return (
+      <article
+        key={entry.id}
+        id={`codex-blog-card-${entry.id}`}
+        className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group"
+      >
+        {/* Cover Image (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden rounded-t-2xl border-b border-slate-100">
+          <ResilientImage
+            src={entry.image}
+            alt={entry.title}
+            fallbackLabel={entry.codexCode}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+        </div>
+
+        {/* Card Content Body */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            {/* Archive Code & Orbit Domain Badge (uppercase tracking-widest gold/navy) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest">
+                  {entry.codexCode}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800">
+                  {blogMeta.orbitDomain}
+                </span>
+              </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                {blogMeta.totalPages} Hal
+              </span>
+            </div>
+
+            {/* Serif Title & Subtitle/Author (entire card clickable via stretched button) */}
+            <div className="space-y-1.5">
+              <h3 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenBlogReader(entry)}
+                  className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                >
+                  {entry.title}
+                </button>
+              </h3>
+              <p className="font-serif text-xs font-semibold text-[#141888] line-clamp-1">
+                {entry.author} · {entry.date}
+              </p>
+            </div>
+
+            {/* Short Excerpt from Content */}
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {excerpt}
+            </p>
+          </div>
+
+          {/* Code & Buka Naskah Codex -> CTA */}
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-xs font-mono text-slate-500 truncate">
+              {blogMeta.accession}
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Buka Naskah Codex</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  // =========================================================================
+  // FASE 2A: RUANG BACA NASKAH ARTIKEL CODEX PENUH (CodexBlogEntry)
+  // =========================================================================
+  if (readingEntry) {
+    const blogState = getCodexBlogReaderState(
+      readingEntry,
+      codexVolumes,
+      readingEntryPage
+    );
+    const useDropCap = blogState.currentPage === 1;
+
+    return (
+      <main id="codexArticleReader" className="flex-1 esoteric-white-bg">
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-10">
+          {/* Top Navigation Strip */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <button
+              type="button"
+              onClick={handleBackToOrbitCodexCatalog}
+              className="inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+              <span>Kembali ke Orbit Codex</span>
+            </button>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {blogState.parentVolumeId && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenVolumeReader(blogState.parentVolumeId!)}
+                  className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FBF9F5] border border-[#D4AF37]/50 hover:bg-[#0B1942] text-[#0B1942] hover:text-white text-xs font-bold transition cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 text-[#D4AF37]" />
+                  <span>Buka Volume {readingEntry.codexCode}</span>
+                </button>
+              )}
+              {onOpenFounderDashboard && (
+                <button
+                  type="button"
+                  onClick={onOpenFounderDashboard}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-bold transition cursor-pointer"
+                >
+                  <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <span>Kelola di Dasbor Pendiri</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Header Naskah: Badge Kode Aksesi, Domain Orbit, Judul Serif Besar, Penulis, Gambar Sampul */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {blogState.accession}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {blogState.orbitDomain}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
+                Halaman {blogState.currentPage} dari {blogState.totalPages}
+              </span>
+            </div>
+
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {readingEntry.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+              <span>
+                Oleh{' '}
+                <strong className="font-semibold text-[#0B1942]">
+                  {readingEntry.author}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span>{readingEntry.codexCode}</span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span>{readingEntry.date}</span>
+            </div>
+
+            <div className="tbi-gold-hairline w-32" />
+
+            <figure className="pt-2">
+              <div className="relative aspect-[16/9] max-h-[480px] w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-xl bg-slate-100">
+                <ResilientImage
+                  src={readingEntry.image}
+                  alt={readingEntry.title}
+                  fallbackLabel={readingEntry.codexCode}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </figure>
+          </header>
+
+          {/* Editorial Reading Column */}
+          <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 lg:p-12 space-y-8">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+              <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                Halaman {String(blogState.currentPage).padStart(2, '0')} ·{' '}
+                {readingEntry.codexCode}
+              </span>
+              <span className="text-xs text-slate-500 font-serif tabular-nums">
+                {blogState.currentPage} / {blogState.totalPages}
+              </span>
+            </div>
+
+            <div
+              className={`font-serif text-slate-800 ${proseSizeClass} ${proseLeadingClass} space-y-6 whitespace-pre-line`}
+            >
+              {blogState.paragraphs.map((paragraph, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0 && useDropCap ? 'tbi-editorial-dropcap' : ''
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            {/* Multi-Page Navigation connected directly to pages[] */}
+            <SanctumPaginationBar
+              currentPage={blogState.currentPage}
+              totalPages={blogState.totalPages}
+              onPageChange={(nextPage) => {
+                setReadingEntryPage(nextPage);
+                scrollToTop();
+              }}
+            />
+
+            <div className="pt-6 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={handleBackToOrbitCodexCatalog}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Orbit Codex</span>
+              </button>
+
+              {blogState.parentVolumeId && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenVolumeReader(blogState.parentVolumeId!)}
+                  className="text-xs font-serif font-bold text-amber-800 hover:text-[#0B1942] underline-offset-2 hover:underline transition cursor-pointer"
+                >
+                  Baca Naskah Induk {readingEntry.codexCode} →
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
+
+        <BetaReadingJourneyBar
+          currentView="codex"
+          currentStepIndex={2}
+          currentStepTitle={`${readingEntry.codexCode} · ${readingEntry.title}`}
+          fontScale={fontScale}
+          onChangeFontScale={onChangeFontScale}
+          relatedItems={[
+            {
+              label: '← Kembali ke Orbit Codex',
+              onClick: handleBackToOrbitCodexCatalog,
+            },
+          ]}
+          prevTarget={{
+            label: 'Kembali: Beranda & Jurnal',
+            onClick: () =>
+              onNavigatePublicTarget
+                ? onNavigatePublicTarget('public')
+                : onBackToBeranda(),
+          }}
+          nextTarget={
+            onNavigatePublicTarget
+              ? {
+                  label: 'Lanjut: Kapsul Waktu (Tahap 3)',
+                  onClick: () =>
+                    onNavigatePublicTarget('kapsul-waktu', 'apa-itu-kapsul-waktu'),
+                }
+              : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // FASE 2B: RUANG BACA NASKAH VOLUME CODEX PENUH (CodexVolume)
+  // =========================================================================
   const activeVolumeIndex = codexVolumes.findIndex(
     (v) => v.id === activeCodexPage
   );
@@ -176,57 +568,32 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
     activeVolumeIndex >= 0 ? codexVolumes[activeVolumeIndex] : null;
 
   if (activeVolume) {
-    const pagination = getCodexPaginationState(
+    const volReaderState = getCodexVolumeReaderState(
       activeVolume,
-      currentCodexSubPage
+      currentVolumePage
     );
-    const activeChapter = activeVolume.chapters[pagination.safeIndex];
-
+    const activeChapter = volReaderState.activeChapter;
     const volumeBlogs = codexBlogs.filter(
       (b) => b.codexCode === activeVolume.code
     );
 
-    const proseSizeClass =
-      readerFontSize === 'normal'
-        ? 'text-base'
-        : readerFontSize === 'large'
-        ? 'text-lg'
-        : 'text-xl';
-
-    const proseLeadingClass =
-      readerLineSpacing === 'spacious' ? 'leading-[1.95]' : 'leading-relaxed';
-
-    const paperBgClass =
-      readerPaperTone === 'warm'
-        ? 'bg-[#FBF9F5] border-[#D4AF37]/35'
-        : 'bg-white border-slate-200/80';
-
     return (
       <main
         id={`codexPage-${activeVolume.id}`}
-        className="flex-1 pb-24 esoteric-white-bg"
+        className="flex-1 esoteric-white-bg"
       >
-        {/* Top Bar Dedicated Codex Page */}
-        <section className="bg-[#FDFCF7]/95 border-b border-slate-200/80 py-3 sm:py-4">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-4">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onNavigateCodexSection('rak-blog-codex')}
-                className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 text-xs font-bold text-[#0B1942] transition cursor-pointer shadow-2xs"
-              >
-                <ArrowLeft className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>Halaman Depan Orbit Codex</span>
-              </button>
-              <span aria-hidden="true" className="hidden sm:inline text-slate-300">
-                ·
-              </span>
-              <span className="font-serif text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-amber-800">
-                {activeVolume.code} · Hal. {pagination.currentPageCode}/{pagination.totalPagesCode}
-              </span>
-            </div>
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-12">
+          {/* Top Bar Navigation & Volume Switcher */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <button
+              type="button"
+              onClick={handleBackToOrbitCodexCatalog}
+              className="inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+              <span>Kembali ke Orbit Codex</span>
+            </button>
 
-            {/* Quick Switcher Codex 01 - Codex 06 */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5">
               {codexVolumes.map((vol) => {
                 const isCurrent = vol.id === activeVolume.id;
@@ -234,7 +601,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                   <button
                     key={vol.id}
                     type="button"
-                    onClick={() => onNavigateCodexSection(vol.id)}
+                    onClick={() => handleOpenVolumeReader(vol.id)}
                     className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-serif font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
                       isCurrent
                         ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50 shadow-xs'
@@ -257,219 +624,210 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
               )}
             </div>
           </div>
-        </section>
 
-        {/* Codex Volume Hero & Member Comfort Controls */}
-        <section className="pt-10 pb-10">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 p-6 sm:p-10 mb-8 group">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                <div className="lg:col-span-7 space-y-4">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-                    <span className="font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
-                      {activeVolume.code}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#0B1942] font-bold">
-                      {activeVolume.orbitDomain}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono text-slate-500">
-                      No. Aksesi: {activeVolume.accession}
-                    </span>
-                  </div>
-
-                  <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0B1942] leading-[1.15] text-balance">
-                    {activeVolume.title}
-                  </h1>
-
-                  <p className="text-sm sm:text-base font-semibold text-[#141888]">
-                    {activeVolume.subtitle}
-                  </p>
-
-                  <div className="tbi-gold-hairline w-28" />
-
-                  <p className="text-slate-600 text-sm sm:text-base leading-relaxed max-w-prose">
-                    {activeVolume.summary}
-                  </p>
-
-                  <div className="p-4 rounded-xl bg-[#FBF9F5] border border-slate-200/80 text-xs sm:text-sm text-slate-700 flex items-start gap-3">
-                    <BookMarked className="w-5 h-5 text-[#D4AF37] shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-serif font-bold text-[#0B1942] block mb-0.5">
-                        Panduan Kenyamanan Baca Member:
-                      </span>
-                      <span>{activeVolume.memberGuide}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-5">
-                  <div className="rounded-2xl overflow-hidden border border-slate-200/80 aspect-4/3 bg-slate-100 shadow-md relative">
-                    <img
-                      src={activeVolume.image}
-                      alt={activeVolume.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute bottom-3 left-3 right-3 bg-[#0B1942]/92 backdrop-blur-xs border border-[#D4AF37]/40 text-white px-4 py-2.5 rounded-xl flex items-center justify-between text-xs">
-                      <span className="font-serif font-bold text-[#D4AF37]">
-                        {activeVolume.code}
-                      </span>
-                      <span className="tabular-nums text-slate-100">
-                        Halaman {pagination.currentPageCode} /{' '}
-                        {pagination.totalPagesCode}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          {/* 1. HEADER NASKAH: Nomor Aksesi, Domain Orbit, Judul Serif Besar, Subjudul, Gambar Sampul Penuh */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {activeVolume.accession}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {activeVolume.orbitDomain}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
+                {activeVolume.code} · Halaman {volReaderState.currentPage} dari{' '}
+                {volReaderState.totalPages}
+              </span>
             </div>
 
-            {/* Member Reading Comfort Toolbar */}
-            <div className="rounded-2xl bg-white border border-slate-200/80 p-4 sm:px-6 mb-8 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {activeVolume.title}
+            </h1>
+
+            <p className="font-serif text-base lg:text-xl font-semibold text-[#141888] leading-relaxed">
+              {activeVolume.subtitle}
+            </p>
+
+            <div className="tbi-gold-hairline w-32" />
+
+            <figure className="pt-2">
+              <div className="relative aspect-[16/9] max-h-[480px] w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-xl bg-slate-100">
+                <ResilientImage
+                  src={activeVolume.image}
+                  alt={activeVolume.title}
+                  fallbackLabel={activeVolume.code}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </figure>
+          </header>
+
+          {/* Sequential Editorial Structure Inside max-w-3xl Reading Column */}
+          <div className="max-w-3xl mx-auto space-y-10">
+            {/* Struktur 1: Pengantar / Ringkasan Utama (summary) dengan drop-cap pembuka */}
+            <section
+              aria-labelledby="codexSummaryHeading"
+              className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 lg:p-10 space-y-4"
+            >
+              <p
+                id="codexSummaryHeading"
+                className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800"
+              >
+                Pengantar &amp; Ringkasan Utama
+              </p>
+              <div className="tbi-gold-hairline w-24" />
+              <p className="font-serif tbi-editorial-dropcap text-slate-800 text-base lg:text-[18px] leading-relaxed whitespace-pre-line">
+                {activeVolume.summary}
+              </p>
+            </section>
+
+            {/* Struktur 2: Kotak Sorotan Aksioma Utama (axioms) berbingkai garis tipis emas */}
+            <section
+              aria-labelledby="codexAxiomsHeading"
+              className="rounded-2xl bg-[#0B1942] border border-[#D4AF37] text-white p-6 lg:p-9 space-y-5 shadow-md"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <h2 id="codexAxiomsHeading">
+                    Aksioma Utama · {activeVolume.code}
+                  </h2>
+                </div>
+                <span className="text-[11px] font-mono text-amber-200/80">
+                  {activeVolume.accession}
+                </span>
+              </div>
+              <div className="tbi-gold-hairline opacity-70" />
+              <ul className="space-y-3.5">
+                {activeVolume.axioms.map((ax, aIdx) => (
+                  <li
+                    key={aIdx}
+                    className="flex items-start gap-3 text-sm lg:text-base text-slate-100 leading-relaxed"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-1" />
+                    <span className="font-serif">{ax}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {/* Member Reading Comfort Bar */}
+            <div className="rounded-2xl bg-white border border-slate-200/80 p-4 lg:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
               <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#0B1942]">
                 <SlidersHorizontal className="w-4 h-4 text-[#D4AF37]" />
-                <span>Mode Baca Nyaman Member</span>
+                <span>Kenyamanan Baca</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 text-xs">
-                {/* Ukuran Huruf Baca */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-500 font-medium">Ukuran Teks:</span>
-                  <button
-                    type="button"
-                    onClick={() => setReaderFontSize('normal')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerFontSize === 'normal'
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Standar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReaderFontSize('large')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerFontSize === 'large'
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Nyaman
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReaderFontSize('xlarge')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerFontSize === 'xlarge'
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Besar
-                  </button>
+                  <span className="text-slate-500 font-medium">Ukuran:</span>
+                  {(['normal', 'large', 'xlarge'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setReaderFontSize(sz)}
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                        readerFontSize === sz
+                          ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
+                          : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
+                      }`}
+                    >
+                      {sz === 'normal'
+                        ? 'Standar'
+                        : sz === 'large'
+                        ? 'Nyaman'
+                        : 'Besar'}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Spasi Baris */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-500 font-medium">Spasi Baris:</span>
-                  <button
-                    type="button"
-                    onClick={() => setReaderLineSpacing('relaxed')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerLineSpacing === 'relaxed'
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Normal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReaderLineSpacing('spacious')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerLineSpacing === 'spacious'
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Lega
-                  </button>
+                  <span className="text-slate-500 font-medium">Spasi:</span>
+                  {(['relaxed', 'spacious'] as const).map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setReaderLineSpacing(sp)}
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                        readerLineSpacing === sp
+                          ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
+                          : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
+                      }`}
+                    >
+                      {sp === 'relaxed' ? 'Normal' : 'Lega'}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Latar Ruang Baca */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-500 font-medium">Kertas Baca:</span>
-                  <button
-                    type="button"
-                    onClick={() => setReaderPaperTone('warm')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerPaperTone === 'warm'
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Kertas Gading
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReaderPaperTone('pure')}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                      readerPaperTone === 'pure'
-                        ? 'bg-[#0B1942] text-white border border-[#D4AF37]/40'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    Putih Jernih
-                  </button>
+                  <span className="text-slate-500 font-medium">Kertas:</span>
+                  {(['pure', 'warm'] as const).map((tone) => (
+                    <button
+                      key={tone}
+                      type="button"
+                      onClick={() => setReaderPaperTone(tone)}
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                        readerPaperTone === tone
+                          ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40'
+                          : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/50'
+                      }`}
+                    >
+                      {tone === 'pure' ? 'Putih Jernih' : 'Gading'}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
 
-            {/* Paginated Manuscript Reader Inside Current Codex */}
-            <div
+            {/* Struktur 3: Uraian Bab-Bab Kajian (chapters & multi-page pages[]) + SanctumPaginationBar */}
+            <section
               id="codexManuscriptReader"
-              className={`rounded-2xl border p-5 sm:p-10 lg:p-14 shadow-sm transition-colors scroll-mt-24 ${paperBgClass}`}
+              aria-labelledby="codexChapterTitle"
+              className={`rounded-2xl border p-6 lg:p-12 shadow-sm transition-colors scroll-mt-24 space-y-8 ${paperBgClass}`}
             >
-              {/* Page Selector Tabs (Halaman 01, Halaman 02, Halaman 03 Akhir Materi) */}
-              <div className="pb-6 sm:pb-8 mb-8 sm:mb-10 border-b border-slate-200/80">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              {/* Chapter Quick Selector */}
+              <div className="pb-6 border-b border-slate-200/80 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#0B1942]">
-                    Daftar Halaman Materi {activeVolume.code} (Halaman{' '}
-                    {pagination.currentPageCode} dari {pagination.totalPagesCode})
+                    Bab Kajian Naskah {activeVolume.code} (Halaman{' '}
+                    {volReaderState.currentPage} dari {volReaderState.totalPages})
                   </p>
                   <span className="text-xs font-bold tabular-nums text-amber-800">
-                    Progres Materi: {pagination.progressPercent}%
+                    {volReaderState.progressPercent}%
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
-                  {activeVolume.chapters.map((ch, idx) => {
-                    const isCurrentPage = idx === pagination.safeIndex;
-                    const isLastPage = idx === activeVolume.chapters.length - 1;
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+                  {volReaderState.pages.map((ch, idx) => {
+                    const pageNum = idx + 1;
+                    const isCurrentPage = pageNum === volReaderState.currentPage;
                     return (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => {
-                          setCurrentCodexSubPage(idx);
-                          scrollToReaderTop();
+                          setCurrentVolumePage(pageNum);
+                          scrollToReaderColumn();
                         }}
                         className={`h-full min-h-[52px] p-4 rounded-xl border transition text-left flex flex-col justify-between cursor-pointer ${
                           isCurrentPage
-                            ? 'bg-[#0B1942] border-[#D4AF37]/60 text-white shadow-md'
+                            ? 'bg-[#0B1942] border-[#D4AF37]/60 text-white shadow-sm'
                             : 'bg-white border-slate-200/80 hover:border-[#D4AF37]/60 text-slate-900'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs font-serif font-bold mb-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-serif font-bold mb-1">
                           <span
                             className={
                               isCurrentPage ? 'text-[#D4AF37]' : 'text-amber-800'
                             }
                           >
                             {ch.number}
-                            {isLastPage ? ' · Akhir Materi' : ''}
                           </span>
                           <span
                             className={`font-sans font-normal ${
@@ -480,7 +838,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                           </span>
                         </div>
                         <p
-                          className={`text-sm font-bold leading-snug ${
+                          className={`text-sm font-serif font-bold leading-snug line-clamp-2 ${
                             isCurrentPage ? 'text-white' : 'text-[#0B1942]'
                           }`}
                         >
@@ -492,310 +850,117 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                 </div>
               </div>
 
-              {/* Active Page Body */}
-              <div className="max-w-prose mx-auto space-y-10">
-                <article className="space-y-6">
-                  <div className="space-y-3 pb-5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-amber-800">
-                      <span>{activeVolume.code}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeChapter.number}</span>
-                      {pagination.isFinalPage && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[#0B1942]">Akhir Materi</span>
-                        </>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      <span className="text-slate-500 font-sans font-medium normal-case tracking-normal">
-                        {activeChapter.readingTime}
-                      </span>
-                    </div>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1942] leading-tight">
-                      {activeChapter.title}
-                    </h2>
-                    <div className="tbi-gold-hairline w-24 pt-0.5" />
-                  </div>
-
-                  <div
-                    className={`tbi-reading-prose space-y-6 text-slate-800 ${proseSizeClass} ${proseLeadingClass}`}
-                  >
-                    {activeChapter.paragraphs.map((para, pIdx) => (
-                      <p
-                        key={pIdx}
-                        className={pIdx === 0 ? 'tbi-editorial-dropcap' : ''}
-                      >
-                        {para}
-                      </p>
-                    ))}
-                  </div>
-                </article>
-
-                {/* Core Axioms Box shown on Every Page / Highlighted on Final Page */}
-                <div className="p-6 sm:p-8 rounded-2xl bg-[#0B1942] border border-[#D4AF37]/40 text-white space-y-4 shadow-md">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
-                      <Sparkles className="w-4 h-4" />
-                      <span>Aksioma Inti {activeVolume.code}</span>
-                    </div>
-                    <span className="text-xs text-slate-300 font-medium tabular-nums">
-                      Halaman {pagination.currentPageCode} /{' '}
-                      {pagination.totalPagesCode}
+              {/* Active Chapter Heading & Serif Prose */}
+              <div className="space-y-6">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-amber-800">
+                    <span>{activeVolume.code}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeChapter.number}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-slate-500 font-sans font-medium normal-case tracking-normal">
+                      {activeChapter.readingTime}
                     </span>
                   </div>
-                  <div className="tbi-gold-hairline opacity-60" />
-                  <ul className="space-y-3">
-                    {activeVolume.axioms.map((ax, aIdx) => (
-                      <li
-                        key={aIdx}
-                        className="flex items-start gap-3 text-sm sm:text-base text-slate-100 leading-relaxed"
-                      >
-                        <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-1" />
-                        <span>{ax}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Final Page Completion Banner */}
-                {pagination.isFinalPage && (
-                  <div className="p-5 sm:p-6 rounded-2xl bg-[#FBF9F5] border border-[#D4AF37]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <p className="font-serif text-xs font-bold uppercase tracking-[0.18em] text-[#0B1942]">
-                        Akhir Materi {activeVolume.code} Tercapai
-                      </p>
-                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                        Anda telah menyelesaikan seluruh halaman bacaan pada{' '}
-                        <strong className="text-[#0B1942]">{activeVolume.code}</strong> (Halaman 01 hingga
-                        Halaman {pagination.totalPagesCode}).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCurrentCodexSubPage(0);
-                        scrollToReaderTop();
-                      }}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 text-xs font-bold text-[#0B1942] transition cursor-pointer shrink-0 shadow-2xs"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5 text-[#D4AF37]" />
-                      <span>Ulangi dari Halaman 01</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Page Progression Footer Inside Current Codex */}
-              <div className="mt-14 pt-6 border-t border-slate-200/80 space-y-4">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-serif font-bold uppercase tracking-[0.16em] text-slate-500">
-                    <span>Progres Naskah {activeVolume.code}</span>
-                    <span className="text-[#0B1942] tabular-nums">
-                      Halaman {pagination.currentPageCode} dari {pagination.totalPagesCode} ({pagination.progressPercent}%)
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-valuenow={pagination.progressPercent}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden"
+                  <h2
+                    id="codexChapterTitle"
+                    className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] leading-tight"
                   >
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
-                      style={{ width: `${pagination.progressPercent}%` }}
-                    />
-                  </div>
+                    {activeChapter.title}
+                  </h2>
+                  <div className="tbi-gold-hairline w-24 pt-0.5" />
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                  {pagination.hasPrevPage ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCurrentCodexSubPage((prev) => Math.max(0, prev - 1));
-                        scrollToReaderTop();
-                      }}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 text-xs sm:text-sm font-bold text-[#0B1942] transition cursor-pointer shadow-2xs"
+                <div
+                  className={`font-serif text-slate-800 ${proseSizeClass} ${proseLeadingClass} space-y-6 whitespace-pre-line`}
+                >
+                  {activeChapter.paragraphs.map((para, pIdx) => (
+                    <p
+                      key={pIdx}
+                      className={pIdx === 0 ? 'tbi-editorial-dropcap' : ''}
                     >
-                      <ChevronLeft className="w-4 h-4 text-[#D4AF37]" />
-                      <span>{pagination.prevButtonLabel}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onNavigateCodexSection('rak-blog-codex')}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 text-xs sm:text-sm font-bold text-[#0B1942] transition cursor-pointer shadow-2xs"
-                    >
-                      <ChevronLeft className="w-4 h-4 text-[#D4AF37]" />
-                      <span>{pagination.prevButtonLabel}</span>
-                    </button>
-                  )}
-
-                  {pagination.hasNextPage ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCurrentCodexSubPage((prev) =>
-                          Math.min(activeVolume.chapters.length - 1, prev + 1)
-                        );
-                        scrollToReaderTop();
-                      }}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-xs sm:text-sm font-bold text-white transition cursor-pointer shadow-sm"
-                    >
-                      <span>{pagination.nextButtonLabel}</span>
-                      <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onNavigateCodexSection('rak-blog-codex')}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-xs sm:text-sm font-bold text-white transition cursor-pointer shadow-sm"
-                    >
-                      <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />
-                      <span>
-                        {pagination.nextButtonLabel} · Kembali ke Orbit Codex
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Related Rak Blog Codex for this Volume */}
-            {volumeBlogs.length > 0 && (
-              <div className="mt-12">
-                <div className="mb-5">
-                  <p className="text-[11px] font-serif font-bold uppercase tracking-[0.2em] text-amber-800 mb-1">
-                    Anotasi Pendukung
-                  </p>
-                  <h3 className="font-serif text-xl font-bold text-[#0B1942]">
-                    Anotasi Rak Blog Terkait {activeVolume.code}
-                  </h3>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                  {volumeBlogs.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="h-full p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 flex flex-col justify-between gap-4"
-                    >
-                      <div className="space-y-2">
-                        <p className="text-xs font-serif font-bold uppercase tracking-[0.14em] text-amber-800">
-                          {entry.codexCode} <span className="text-slate-300">·</span>{' '}
-                          <span className="font-sans normal-case tracking-normal text-slate-500 font-medium">
-                            {entry.date}
-                          </span>
-                        </p>
-                        <h4 className="font-serif text-lg font-bold text-[#0B1942] leading-snug">
-                          {entry.title}
-                        </h4>
-                        <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
-                          {entry.content}
-                        </p>
-                      </div>
-                      <div className="pt-3 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => setReadingEntry(entry)}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B1942] hover:text-[#141888] cursor-pointer"
-                        >
-                          <BookOpen className="w-3.5 h-3.5 text-[#D4AF37]" />
-                          <span>Baca Anotasi Lengkap</span>
-                          <ArrowRight className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        </button>
-                      </div>
-                    </div>
+                      {para}
+                    </p>
                   ))}
                 </div>
               </div>
-            )}
-          </div>
-        </section>
 
-        {/* Reader Modal for Rak Blog Codex Entry */}
-        {readingEntry && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="codexReaderModalTitle"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setReadingEntry(null);
-            }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0B1942]/75 backdrop-blur-xs"
-          >
-            <div className="bg-[#FBF9F5] rounded-t-3xl sm:rounded-2xl max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto border border-[#D4AF37]/40 shadow-2xl">
-              <div className="relative aspect-16/9 sm:aspect-21/9 bg-[#0B1942] overflow-hidden">
-                <img
-                  src={readingEntry.image}
-                  alt={readingEntry.title}
-                  className="w-full h-full object-cover opacity-85"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942] via-[#0B1942]/45 to-transparent" />
+              {/* Multi-page Pagination Bar directly connected to pages[] */}
+              <SanctumPaginationBar
+                currentPage={volReaderState.currentPage}
+                totalPages={volReaderState.totalPages}
+                onPageChange={(nextPage) => {
+                  setCurrentVolumePage(nextPage);
+                  scrollToReaderColumn();
+                }}
+              />
+            </section>
+
+            {/* Struktur 4: Kotak Panduan Kontemplasi Anggota (memberGuide) di penutup */}
+            <section
+              aria-labelledby="codexMemberGuideHeading"
+              className="rounded-2xl bg-[#FBF9F5] border border-[#D4AF37]/60 p-6 lg:p-8 flex items-start gap-4 shadow-xs"
+            >
+              <div className="p-2.5 rounded-xl bg-[#0B1942] border border-[#D4AF37]/40 shrink-0">
+                <BookMarked className="w-5 h-5 text-[#D4AF37]" />
+              </div>
+              <div className="space-y-2">
+                <h2
+                  id="codexMemberGuideHeading"
+                  className="font-serif text-sm font-bold uppercase tracking-[0.18em] text-[#0B1942]"
+                >
+                  Panduan Kontemplasi Anggota
+                </h2>
+                <p className="font-serif text-slate-700 text-sm lg:text-base leading-relaxed">
+                  {activeVolume.memberGuide}
+                </p>
+              </div>
+            </section>
+
+            {/* Bottom Back Strip */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
+              <button
+                type="button"
+                onClick={handleBackToOrbitCodexCatalog}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Orbit Codex</span>
+              </button>
+              {activeVolumeIndex < codexVolumes.length - 1 && (
                 <button
                   type="button"
-                  aria-label="Tutup bacaan Codex"
-                  onClick={() => setReadingEntry(null)}
-                  className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#0B1942]/85 hover:bg-[#0B1942] text-white border border-[#D4AF37]/40 cursor-pointer"
+                  onClick={() =>
+                    handleOpenVolumeReader(codexVolumes[activeVolumeIndex + 1].id)
+                  }
+                  className="inline-flex items-center gap-2 text-xs lg:text-sm font-serif font-bold text-amber-800 hover:text-[#0B1942] transition cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <span>
+                    Lanjut ke {codexVolumes[activeVolumeIndex + 1].code}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#D4AF37]" />
                 </button>
-                <div className="absolute bottom-4 left-5 right-5 sm:bottom-6 sm:left-8 sm:right-8 text-white">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
-                    <span>{readingEntry.codexCode}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-amber-100">{readingEntry.date}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-slate-200 font-sans normal-case tracking-normal font-medium">
-                      {readingEntry.author}
-                    </span>
-                  </div>
-                  <h3
-                    id="codexReaderModalTitle"
-                    className="font-serif text-lg sm:text-2xl lg:text-3xl font-bold text-white leading-tight"
-                  >
-                    {readingEntry.title}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-10 space-y-6">
-                {(() => {
-                  const entryPages = getCodexBlogPagesList(readingEntry);
-                  const safeEntryPage = Math.min(
-                    Math.max(1, readingEntryPage),
-                    entryPages.length
-                  );
-                  return (
-                    <div className="max-w-prose mx-auto space-y-6">
-                      <div
-                        className={`tbi-reading-prose text-slate-800 whitespace-pre-line ${
-                          safeEntryPage === 1 ? 'tbi-editorial-dropcap' : ''
-                        }`}
-                      >
-                        {entryPages[safeEntryPage - 1]}
-                      </div>
-                      <SanctumPaginationBar
-                        currentPage={safeEntryPage}
-                        totalPages={entryPages.length}
-                        onPageChange={setReadingEntryPage}
-                      />
-                    </div>
-                  );
-                })()}
-
-                <div className="sticky bottom-0 bg-[#FBF9F5]/95 backdrop-blur-xs pt-3 pb-1 border-t border-slate-200/80 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setReadingEntry(null)}
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs sm:text-sm font-bold cursor-pointer"
-                  >
-                    Selesai Membaca
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
           </div>
-        )}
+
+          {/* Related Rak Blog Codex Editorial Cards (1-Col Mobile / 3-Col PC Desktop) */}
+          {volumeBlogs.length > 0 && (
+            <section className="pt-8 border-t border-slate-200/80 space-y-6">
+              <div className="space-y-1">
+                <p className="text-[11px] font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                  Anotasi Pendukung
+                </p>
+                <h2 className="font-serif text-2xl font-bold text-[#0B1942]">
+                  Artikel &amp; Catatan Terkait {activeVolume.code}
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+                {volumeBlogs.map((entry) => renderBlogEditorialCard(entry))}
+              </div>
+            </section>
+          )}
+        </article>
 
         <BetaReadingJourneyBar
           currentView="codex"
@@ -806,7 +971,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
           relatedItems={codexVolumes.map((vol) => ({
             label: vol.code,
             active: vol.id === activeVolume.id,
-            onClick: () => onNavigateCodexSection(vol.id),
+            onClick: () => handleOpenVolumeReader(vol.id),
           }))}
           prevTarget={{
             label: 'Kembali: Beranda & Jurnal',
@@ -829,12 +994,15 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
     );
   }
 
-  // HALAMAN DEPAN KHUSUS ORBIT CODEX (4 Bagian: Rak Blog Codex, Apa Itu Codex, Pengantar Codex, Memahami Codex)
+  // =========================================================================
+  // FASE 1: KATALOG KARTU ORBIT CODEX (BLOG GAMBAR-KLIK-ARTIKEL)
+  // Mobile: 1 Kolom penuh (grid-cols-1) | Desktop PC: 3 Kolom simetris (lg:grid-cols-3)
+  // =========================================================================
   return (
     <main id="codexView" className="flex-1 pb-24">
-      {/* Hero Header Halaman Depan Khusus Orbit Codex */}
-      <section className="relative pt-12 pb-16 md:pt-16 md:pb-20 border-b border-slate-200/80 bg-gradient-to-b from-[#FBF9F5] to-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Hero Header Orbit Codex */}
+      <section className="relative pt-12 pb-16 lg:pt-16 lg:pb-20 border-b border-slate-200/80 bg-gradient-to-b from-[#FBF9F5] to-white">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
               <Orbit className="w-4 h-4 text-[#D4AF37]" />
@@ -843,7 +1011,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                 ·
               </span>
               <span className="text-[#0B1942]">
-                RAK BLOG CODEX, APA ITU CODEX, PENGANTAR CODEX, MEMAHAMI CODEX
+                RAK BLOG CODEX &amp; ENAM MANUSKRIP KESADARAN
               </span>
             </div>
 
@@ -870,123 +1038,116 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
           </div>
 
           <div className="max-w-4xl space-y-4">
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#0B1942] tracking-tight leading-[1.15] text-balance">
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] tracking-tight leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
               Orbit Codex:{' '}
               <span className="text-luxury-gradient">
                 Pusat Kajian, Pengantar &amp; Enam Manuskrip Kesadaran
               </span>
             </h1>
             <div className="tbi-gold-hairline w-32" />
-            <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-prose">
-              THE BROTHERS INFLUENCE Orbit Codex memuat empat fondasi utama—
-              <strong className="text-[#0B1942] font-semibold">
-                Rak Blog Codex
-              </strong>
-              ,{' '}
-              <strong className="text-[#0B1942] font-semibold">
-                Apa Itu Codex
-              </strong>
-              ,{' '}
-              <strong className="text-[#0B1942] font-semibold">
-                Pengantar Codex
-              </strong>
-              , dan{' '}
-              <strong className="text-[#0B1942] font-semibold">
-                Memahami Codex
-              </strong>
-              —serta akses langsung menuju halaman baca mandiri{' '}
+            <p className="text-slate-600 text-base lg:text-lg leading-relaxed max-w-prose">
+              Jelajahi koleksi naskah editorial{' '}
               <strong className="text-[#0B1942] font-semibold">
                 Codex 01 hingga Codex 06
               </strong>{' '}
-              yang dirancang nyaman bagi member.
+              serta{' '}
+              <strong className="text-[#0B1942] font-semibold">
+                Rak Blog Codex
+              </strong>
+              . Klik setiap kartu naskah untuk membuka ruang baca penuh yang
+              tenang, bersih, dan sakral.
             </p>
           </div>
 
-          {/* 4 Bagian Halaman Depan + 6 Halaman Mandiri Codex Quick Bar */}
-          <div className="mt-9 pt-7 border-t border-slate-200/80 space-y-5">
-            <div>
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800 mb-3">
-                4 Bagian THE BROTHERS INFLUENCE Orbit Codex
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-                {frontPageSubmenuItems.map((item) => (
-                  <a
-                    key={item.id}
-                    href={`#${item.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateCodexSection(item.id);
-                    }}
-                    className="h-full group p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="font-serif text-xs sm:text-sm font-bold text-[#0B1942] group-hover:text-[#141888] transition-colors">
-                        {item.label}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#D4AF37] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                    </div>
-                    <span className="text-xs text-slate-500 line-clamp-1">
-                      {item.subtitle}
+          {/* 4 Bagian Halaman Depan (Mobile 1-col / Desktop 4-col) */}
+          <div className="mt-9 pt-7 border-t border-slate-200/80">
+            <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800 mb-3">
+              Navigasi Bagian Orbit Codex
+            </p>
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 items-stretch">
+              {frontPageSubmenuItems.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateCodexSection(item.id);
+                  }}
+                  className="h-full group p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="font-serif text-sm font-bold text-[#0B1942] group-hover:text-[#141888] transition-colors">
+                      {item.label}
                     </span>
-                  </a>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-[#0B1942] mb-3">
-                Buka Halaman Baca Mandiri Member (Codex 01 – Codex 06)
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 items-stretch">
-                {codexVolumes.map((vol) => (
-                  <button
-                    key={vol.id}
-                    type="button"
-                    onClick={() => onNavigateCodexSection(vol.id)}
-                    className="h-full group p-3.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/35 text-white transition-all text-left flex flex-col justify-between cursor-pointer shadow-xs"
-                  >
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="font-serif text-xs font-bold text-[#D4AF37]">
-                        {vol.code}
-                      </span>
-                      <BookOpen className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
-                    </div>
-                    <span className="text-[11px] text-slate-200 line-clamp-1">
-                      {vol.orbitDomain}
-                    </span>
-                  </button>
-                ))}
-              </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#D4AF37] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                  <span className="text-xs text-slate-500 line-clamp-1">
+                    {item.subtitle}
+                  </span>
+                </a>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* BAGIAN 1 HALAMAN DEPAN: RAK BLOG CODEX */}
+      {/* GALERI VOLUME CODEX (Codex 01 - Codex 06): Mobile 1-Col / Desktop 3-Col */}
+      <section
+        id="katalog-volume-codex"
+        className="py-16 lg:py-20 bg-white border-b border-slate-200/80 scroll-mt-24"
+      >
+        <div className="max-w-6xl mx-auto px-4 lg:px-8">
+          <div className="mb-10 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+              <Layers className="w-4 h-4 text-[#D4AF37]" />
+              <span>Enam Volume Manuskrip</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#0B1942]">Codex 01 – Codex 06</span>
+            </div>
+            <h2 className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] leading-tight">
+              Katalog Volume Orbit Codex
+            </h2>
+            <p className="text-slate-600 text-sm lg:text-base max-w-prose">
+              Pilih kartu volume Codex untuk membuka ruang baca naskah lengkap
+              beserta pengantar, aksioma inti, bab kajian, dan panduan
+              kontemplasi.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+            {codexVolumes.map((vol) => renderVolumeEditorialCard(vol))}
+          </div>
+        </div>
+      </section>
+
+      {/* BAGIAN 1 HALAMAN DEPAN: RAK BLOG CODEX (Mobile 1-Col / Desktop 3-Col) */}
       <section
         id="rak-blog-codex"
-        className="py-16 md:py-20 bg-[#FBF9F5] border-b border-slate-200/80 scroll-mt-24"
+        className="py-16 lg:py-20 bg-[#FBF9F5] border-b border-slate-200/80 scroll-mt-24"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                 <ScrollText className="w-4 h-4 text-[#D4AF37]" />
-                <span>Bagian 01 Halaman Depan</span>
+                <span>Bagian 01</span>
                 <span aria-hidden="true">·</span>
                 <span>Rak Blog Codex</span>
               </div>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1942] leading-tight">
-                Rak Blog Codex — Anotasi &amp; Kajian Manuskrip
+              <h2 className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] leading-tight">
+                Rak Blog Codex — Artikel &amp; Catatan Manuskrip
               </h2>
-              <p className="text-slate-600 text-sm sm:text-base max-w-prose">
+              <p className="text-slate-600 text-sm lg:text-base max-w-prose">
                 Ruang publikasi esai, tafsir simbolis, dan catatan telaah atas
                 keenam naskah Codex TBI.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
+              <div className="relative w-full lg:w-72">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -994,14 +1155,14 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari kajian di Rak Blog Codex..."
                   aria-label="Cari kajian di Rak Blog Codex"
-                  className="pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200/80 text-sm text-slate-800 focus:outline-none focus:border-[#0B1942] w-64 sm:w-72"
+                  className="pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200/80 text-sm text-slate-800 focus:outline-none focus:border-[#0B1942] w-full"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowAddForm((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs sm:text-sm font-semibold transition cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs lg:text-sm font-semibold transition cursor-pointer shadow-sm"
               >
                 <PlusCircle className="w-4 h-4 text-[#D4AF37]" />
                 <span>
@@ -1036,7 +1197,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
           {showAddForm && (
             <form
               onSubmit={handleCreateSubmit}
-              className="mb-10 p-6 sm:p-8 rounded-2xl bg-white border border-[#141888]/25 shadow-lg space-y-5"
+              className="mb-10 p-6 lg:p-8 rounded-2xl bg-white border border-[#141888]/25 shadow-lg space-y-5"
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="font-serif text-lg font-bold text-[#0B0F4C]">
@@ -1044,14 +1205,15 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                 </h3>
                 <button
                   type="button"
+                  aria-label="Tutup formulir anotasi"
                   onClick={() => setShowAddForm(false)}
-                  className="text-slate-400 hover:text-slate-700"
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <div>
                   <label
                     htmlFor="codexSelectCode"
@@ -1174,7 +1336,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
             </form>
           )}
 
-          {/* Grid of Rak Blog Codex Cards */}
+          {/* Grid of Rak Blog Codex Editorial Cards (Mobile 1-Col / Desktop 3-Col) */}
           {filteredBlogs.length === 0 ? (
             <div className="p-10 rounded-2xl bg-white border border-slate-200/80 text-center">
               <p className="font-serif text-base font-bold text-[#0B1942] mb-1">
@@ -1186,76 +1348,8 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 items-stretch">
-              {filteredBlogs.map((entry) => {
-                const targetVolumeId = entry.codexCode
-                  .toLowerCase()
-                  .replace(' ', '-') as CodexVolumeId;
-                return (
-                  <article
-                    key={entry.id}
-                    className="h-full group rounded-2xl overflow-hidden flex flex-col justify-between bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300"
-                  >
-                    <div>
-                      <div className="aspect-16/10 bg-slate-100 overflow-hidden relative">
-                        <img
-                          src={entry.image}
-                          alt={entry.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                      </div>
-                      <div className="p-6 space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-                          <span className="font-serif font-bold uppercase tracking-[0.14em] text-amber-800">
-                            {entry.codexCode}
-                          </span>
-                          <span aria-hidden="true" className="text-slate-300">
-                            ·
-                          </span>
-                          <span className="text-slate-500 font-normal">{entry.date}</span>
-                          <span aria-hidden="true" className="text-slate-300">
-                            ·
-                          </span>
-                          <span className="text-[#0B1942] font-semibold">
-                            {getCodexBlogPagesList(entry).length} Hal
-                          </span>
-                        </div>
-
-                        <h3 className="font-serif text-lg font-bold text-[#0B1942] leading-snug line-clamp-2">
-                          {entry.title}
-                        </h3>
-
-                        <p className="text-xs font-medium text-slate-500">
-                          Oleh {entry.author}
-                        </p>
-
-                        <p className="text-slate-600 text-sm leading-relaxed line-clamp-3">
-                          {entry.content}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="px-6 pb-6 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setReadingEntry(entry)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
-                      >
-                        <BookOpen className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>Baca Anotasi Codex</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onNavigateCodexSection(targetVolumeId)}
-                        className="text-xs font-semibold text-slate-500 hover:text-[#0B1942] cursor-pointer"
-                      >
-                        Halaman {entry.codexCode} →
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+              {filteredBlogs.map((entry) => renderBlogEditorialCard(entry))}
             </div>
           )}
         </div>
@@ -1264,30 +1358,30 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
       {/* BAGIAN 2 HALAMAN DEPAN: APA ITU CODEX */}
       <section
         id="apa-itu-codex"
-        className="py-16 md:py-20 bg-white border-b border-slate-200/80 scroll-mt-24"
+        className="py-16 lg:py-20 bg-white border-b border-slate-200/80 scroll-mt-24"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 p-6 sm:p-10 lg:p-12 group">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8">
+          <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 p-6 lg:p-12 group">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-7 space-y-5">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                   <Compass className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Bagian 02 Halaman Depan</span>
+                  <span>Bagian 02</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-[#0B1942]">Apa Itu Codex</span>
                 </div>
 
-                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0B1942] leading-tight text-balance">
+                <h2 className="font-serif text-2xl lg:text-4xl font-bold text-[#0B1942] leading-tight text-balance">
                   {DEFAULT_APA_ITU_CODEX.title}
                 </h2>
 
-                <p className="text-sm sm:text-base font-semibold text-[#141888]">
+                <p className="text-sm lg:text-base font-semibold text-[#141888]">
                   {DEFAULT_APA_ITU_CODEX.subtitle}
                 </p>
 
                 <div className="tbi-gold-hairline w-28" />
 
-                <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm sm:text-base leading-relaxed">
+                <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm lg:text-base leading-relaxed">
                   {DEFAULT_APA_ITU_CODEX.description}
                 </p>
 
@@ -1310,10 +1404,11 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
               </div>
 
               <div className="lg:col-span-5">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-md aspect-4/3 bg-slate-100">
-                  <img
+                <div className="relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-md aspect-[4/3] bg-slate-100">
+                  <ResilientImage
                     src={DEFAULT_APA_ITU_CODEX.image}
                     alt={DEFAULT_APA_ITU_CODEX.title}
+                    fallbackLabel="Apa Itu Codex"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/85 via-transparent to-transparent flex items-end p-6">
@@ -1336,16 +1431,17 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
       {/* BAGIAN 3 HALAMAN DEPAN: PENGANTAR CODEX */}
       <section
         id="pengantar-codex"
-        className="py-16 md:py-20 bg-[#FBF9F5] border-b border-slate-200/80 scroll-mt-24"
+        className="py-16 lg:py-20 bg-[#FBF9F5] border-b border-slate-200/80 scroll-mt-24"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 p-6 sm:p-10 lg:p-12 group">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8">
+          <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 p-6 lg:p-12 group">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-5">
-                <div className="relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-md aspect-4/3 bg-slate-100">
-                  <img
+                <div className="relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-md aspect-[4/3] bg-slate-100">
+                  <ResilientImage
                     src={DEFAULT_PENGANTAR_CODEX.image}
                     alt={DEFAULT_PENGANTAR_CODEX.title}
+                    fallbackLabel="Pengantar Codex"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/85 via-transparent to-transparent flex items-end p-6">
@@ -1354,7 +1450,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                         Orientasi Kurikulum
                       </p>
                       <p className="font-serif text-base font-bold">
-                        Gerbang Awal Menuju Enam Halaman Codex
+                        Gerbang Awal Menuju Enam Naskah Codex
                       </p>
                     </div>
                   </div>
@@ -1364,22 +1460,22 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
               <div className="lg:col-span-7 space-y-5">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                   <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Bagian 03 Halaman Depan</span>
+                  <span>Bagian 03</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-[#0B1942]">Pengantar Codex</span>
                 </div>
 
-                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0B1942] leading-tight text-balance">
+                <h2 className="font-serif text-2xl lg:text-4xl font-bold text-[#0B1942] leading-tight text-balance">
                   {DEFAULT_PENGANTAR_CODEX.title}
                 </h2>
 
-                <p className="text-sm sm:text-base font-semibold text-[#141888]">
+                <p className="text-sm lg:text-base font-semibold text-[#141888]">
                   {DEFAULT_PENGANTAR_CODEX.subtitle}
                 </p>
 
                 <div className="tbi-gold-hairline w-28" />
 
-                <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm sm:text-base leading-relaxed">
+                <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm lg:text-base leading-relaxed">
                   {DEFAULT_PENGANTAR_CODEX.description}
                 </p>
 
@@ -1403,46 +1499,47 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
       {/* BAGIAN 4 HALAMAN DEPAN: MEMAHAMI CODEX */}
       <section
         id="memahami-codex"
-        className="py-16 md:py-20 bg-white border-b border-slate-200/80 scroll-mt-24"
+        className="py-16 lg:py-20 bg-white border-b border-slate-200/80 scroll-mt-24"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm p-6 sm:p-10 lg:p-12 space-y-8 group">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8">
+          <div className="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm p-6 lg:p-12 space-y-8 group">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                   <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Bagian 04 Halaman Depan</span>
+                  <span>Bagian 04</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-[#0B1942]">Memahami Codex</span>
                 </div>
 
-                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0B1942] leading-tight text-balance">
+                <h2 className="font-serif text-2xl lg:text-4xl font-bold text-[#0B1942] leading-tight text-balance">
                   {DEFAULT_MEMAHAMI_CODEX.title}
                 </h2>
 
-                <p className="text-sm sm:text-base font-semibold text-[#141888]">
+                <p className="text-sm lg:text-base font-semibold text-[#141888]">
                   {DEFAULT_MEMAHAMI_CODEX.subtitle}
                 </p>
 
                 <div className="tbi-gold-hairline w-28" />
 
-                <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm sm:text-base leading-relaxed">
+                <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm lg:text-base leading-relaxed">
                   {DEFAULT_MEMAHAMI_CODEX.description}
                 </p>
               </div>
 
               <div className="lg:col-span-5">
-                <div className="rounded-2xl overflow-hidden border border-slate-200/80 aspect-16/10 bg-slate-100 shadow-sm">
-                  <img
+                <div className="rounded-2xl overflow-hidden border border-slate-200/80 aspect-[16/10] bg-slate-100 shadow-sm">
+                  <ResilientImage
                     src={DEFAULT_MEMAHAMI_CODEX.image}
                     alt={DEFAULT_MEMAHAMI_CODEX.title}
+                    fallbackLabel="Memahami Codex"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pt-6 border-t border-slate-200/80 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 pt-6 border-t border-slate-200/80 items-stretch">
               {DEFAULT_MEMAHAMI_CODEX.steps.map((s, idx) => (
                 <div
                   key={idx}
@@ -1451,7 +1548,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
                   <p className="font-serif text-xs font-bold uppercase tracking-[0.16em] text-[#0B1942]">
                     {s.step}
                   </p>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
+                  <p className="text-xs lg:text-sm text-slate-600 leading-relaxed flex-1">
                     {s.detail}
                   </p>
                 </div>
@@ -1460,161 +1557,6 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* PORTAL MENUJU HALAMAN MANDIRI CODEX 01 - CODEX 06 */}
-      <section className="py-16 md:py-20 bg-[#FBF9F5]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mb-10 space-y-2">
-            <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
-              <Layers className="w-4 h-4 text-[#D4AF37]" />
-              <span>Halaman Baca Mandiri Member</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#0B1942]">Codex 01 – Codex 06</span>
-            </div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1942] leading-tight">
-              Pilih Halaman Codex untuk Dibaca dengan Nyaman
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base max-w-prose">
-              Setiap Codex 01 hingga Codex 06 memiliki halaman khusus tersendiri
-              dengan alur baca bertahap dari Halaman 01, Lanjutkan Halaman 02,
-              hingga akhir materi.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 items-stretch">
-            {codexVolumes.map((vol) => (
-              <article
-                key={vol.id}
-                className="h-full group rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="aspect-16/10 bg-slate-100 relative overflow-hidden">
-                    <img
-                      src={vol.image}
-                      alt={vol.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute top-3 left-3 bg-[#0B1942]/92 border border-[#D4AF37]/40 text-[#D4AF37] px-3 py-1 rounded-lg text-xs font-serif font-bold">
-                      {vol.code}
-                    </div>
-                  </div>
-                  <div className="p-6 space-y-2.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <span className="text-amber-800">{vol.orbitDomain}</span>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="text-slate-500 font-normal">
-                        Halaman 01 – {String(vol.chapters.length).padStart(2, '0')}
-                      </span>
-                    </div>
-                    <h3 className="font-serif text-lg font-bold text-[#0B1942] leading-snug">
-                      {vol.title}
-                    </h3>
-                    <p className="text-slate-600 text-xs sm:text-sm line-clamp-3 leading-relaxed">
-                      {vol.summary}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-6 pb-6 pt-3.5 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => onNavigateCodexSection(vol.id)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/35 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-                    <span>Buka Halaman {vol.code}</span>
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Reader Modal for Rak Blog Codex Entry */}
-      {readingEntry && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="codexReaderModalTitle"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setReadingEntry(null);
-          }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0B1942]/75 backdrop-blur-xs"
-        >
-          <div className="bg-[#FBF9F5] rounded-t-3xl sm:rounded-2xl max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto border border-[#D4AF37]/40 shadow-2xl">
-            <div className="relative aspect-16/9 sm:aspect-21/9 bg-[#0B1942] overflow-hidden">
-              <img
-                src={readingEntry.image}
-                alt={readingEntry.title}
-                className="w-full h-full object-cover opacity-85"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942] via-[#0B1942]/45 to-transparent" />
-              <button
-                type="button"
-                aria-label="Tutup bacaan Codex"
-                onClick={() => setReadingEntry(null)}
-                className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#0B1942]/85 hover:bg-[#0B1942] text-white border border-[#D4AF37]/40 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              <div className="absolute bottom-4 left-5 right-5 sm:bottom-6 sm:left-8 sm:right-8 text-white">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#D4AF37] mb-1.5">
-                  <span>{readingEntry.codexCode}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-amber-100">{readingEntry.date}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-slate-200 font-sans normal-case tracking-normal font-medium">
-                    {readingEntry.author}
-                  </span>
-                </div>
-                <h3
-                  id="codexReaderModalTitle"
-                  className="font-serif text-lg sm:text-2xl lg:text-3xl font-bold text-white leading-tight"
-                >
-                  {readingEntry.title}
-                </h3>
-              </div>
-            </div>
-
-            <div className="p-5 sm:p-10 space-y-6">
-              {(() => {
-                const entryPages = getCodexBlogPagesList(readingEntry);
-                const safeEntryPage = Math.min(
-                  Math.max(1, readingEntryPage),
-                  entryPages.length
-                );
-                return (
-                  <div className="max-w-prose mx-auto space-y-6">
-                    <div
-                      className={`tbi-reading-prose text-slate-800 whitespace-pre-line ${
-                        safeEntryPage === 1 ? 'tbi-editorial-dropcap' : ''
-                      }`}
-                    >
-                      {entryPages[safeEntryPage - 1]}
-                    </div>
-                    <SanctumPaginationBar
-                      currentPage={safeEntryPage}
-                      totalPages={entryPages.length}
-                      onPageChange={setReadingEntryPage}
-                    />
-                  </div>
-                );
-              })()}
-
-              <div className="sticky bottom-0 bg-[#FBF9F5]/95 backdrop-blur-xs pt-3 pb-1 border-t border-slate-200/80 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setReadingEntry(null)}
-                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs sm:text-sm font-bold cursor-pointer"
-                >
-                  Selesai Membaca
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       <BetaReadingJourneyBar
         currentView="codex"
@@ -1641,7 +1583,7 @@ export const OrbitCodexView: React.FC<OrbitCodexViewProps> = ({
           },
           ...codexVolumes.slice(0, 3).map((vol) => ({
             label: vol.code,
-            onClick: () => onNavigateCodexSection(vol.id),
+            onClick: () => handleOpenVolumeReader(vol.id),
           })),
         ]}
         prevTarget={{

@@ -12,12 +12,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
-  FileText,
-  X,
+  ArrowRight,
   CheckCircle2,
   Layers,
   Image as ImageIcon,
   Crown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   GOLDEN_DAWN_SUBMENU,
@@ -31,10 +31,9 @@ import {
   GoldenDawnEnergiEmasPillar,
   getResolvedGoldenDawnVideoItem,
   getVisibleGoldenDawnVideoEpisodes,
-  getGoldenDawnBlogPdfPageContent,
-  getGoldenDawnItemPagesList,
   getGoldenDawnVideoPagesList,
-  getEnergiEmasPagesList,
+  getGoldenDawnItemReaderState,
+  getEnergiEmasPillarReaderState,
   TextFormattingConfig,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
@@ -54,6 +53,7 @@ interface GoldenDawnViewProps {
   onNavigatePublicTarget?: (view: MainViewMode, subTarget?: string) => void;
   fontScale?: number;
   onChangeFontScale?: (scale: number) => void;
+  resetSignal?: number;
 }
 
 const DEFAULT_GD_FORMAT: TextFormattingConfig = {
@@ -78,13 +78,26 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
   onNavigatePublicTarget,
   fontScale = 1,
   onChangeFontScale,
+  resetSignal,
 }) => {
-  // Blog PDF Modal state (Halaman 1 dari 100)
-  const [selectedBlogModal, setSelectedBlogModal] = useState<GoldenDawnConceptBlogItem | null>(
-    null
-  );
-  const [blogPdfPage, setBlogPdfPage] = useState<number>(1);
+  // Full-page editorial reading states (Fase Klik -> Artikel)
+  const [readingConceptItem, setReadingConceptItem] =
+    useState<GoldenDawnConceptBlogItem | null>(null);
+  const [readingConceptPage, setReadingConceptPage] = useState<number>(1);
   const [readBlogIds, setReadBlogIds] = useState<number[]>([]);
+
+  const [readingEnergiPillar, setReadingEnergiPillar] =
+    useState<GoldenDawnEnergiEmasPillar | null>(null);
+  const [readingEnergiPage, setReadingEnergiPage] = useState<number>(1);
+  const [readEnergiIds, setReadEnergiIds] = useState<string[]>([]);
+
+  // Comfort controls inside full-page readers
+  const [readerFontSize, setReaderFontSize] = useState<
+    'normal' | 'large' | 'xlarge'
+  >('large');
+  const [readerPaperTone, setReaderPaperTone] = useState<'pure' | 'warm'>(
+    'pure'
+  );
 
   // Media Video 1-100+ state
   const [activeVideoEpisode, setActiveVideoEpisode] = useState<number>(1);
@@ -92,25 +105,20 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
   const [videoProgress, setVideoProgress] = useState<number>(28);
   const [videoRangePage, setVideoRangePage] = useState<number>(0);
   const [watchedVideoEpisodes, setWatchedVideoEpisodes] = useState<number[]>([]);
-
-  // Energi Emas filter state
-  const [selectedEnergiPillarId, setSelectedEnergiPillarId] = useState<'all' | string>('all');
-
-  // Inline multi-page card state
-  const [gdCardPageMap, setGdCardPageMap] = useState<Record<number, number>>({});
   const [videoDescPage, setVideoDescPage] = useState<number>(1);
-  const [eeCardPageMap, setEeCardPageMap] = useState<Record<string, number>>({});
 
+  // Energi Emas catalog filter state
+  const [selectedEnergiPillarId, setSelectedEnergiPillarId] = useState<
+    'all' | string
+  >('all');
+
+  // Close open full-article reader when switching submenu or triggering header reset
   useEffect(() => {
-    if (!selectedBlogModal) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedBlogModal(null);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [selectedBlogModal]);
+    setReadingConceptItem(null);
+    setReadingConceptPage(1);
+    setReadingEnergiPillar(null);
+    setReadingEnergiPage(1);
+  }, [activeSubmenu, resetSignal]);
 
   useEffect(() => {
     if (!isPlayingVideo) return;
@@ -140,13 +148,38 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
     return () => window.clearInterval(timer);
   }, [isPlayingVideo, activeVideoEpisode]);
 
-  const openBlogReader = (blog: GoldenDawnConceptBlogItem, initialPage = 1) => {
-    setSelectedBlogModal(blog);
-    setBlogPdfPage(Math.min(Math.max(1, initialPage), blog.pdfTotalPages || 100));
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openConceptReader = (
+    item: GoldenDawnConceptBlogItem,
+    initialPage = 1
+  ) => {
+    setReadingEnergiPillar(null);
+    setReadingConceptItem(item);
+    setReadingConceptPage(Math.max(1, initialPage));
+    scrollToTop();
+  };
+
+  const openEnergiEmasReader = (
+    pillar: GoldenDawnEnergiEmasPillar,
+    initialPage = 1
+  ) => {
+    setReadingConceptItem(null);
+    setReadingEnergiPillar(pillar);
+    setReadingEnergiPage(Math.max(1, initialPage));
+    scrollToTop();
   };
 
   const toggleReadBlog = (id: number) => {
     setReadBlogIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleReadEnergi = (id: string) => {
+    setReadEnergiIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
@@ -169,7 +202,9 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
   const visibleVideoItems = getVisibleGoldenDawnVideoEpisodes(videoRegistry);
   const visibleVideoEpisodes = visibleVideoItems.map((v) => v.episodeNumber);
   const totalVideoEpisodes = visibleVideoEpisodes.length;
-  const effectiveActiveEpisode = visibleVideoEpisodes.includes(activeVideoEpisode)
+  const effectiveActiveEpisode = visibleVideoEpisodes.includes(
+    activeVideoEpisode
+  )
     ? activeVideoEpisode
     : visibleVideoEpisodes[0] || 1;
   const currentVideo = getResolvedGoldenDawnVideoItem(
@@ -182,9 +217,13 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
     safeVideoRangePage * 10,
     (safeVideoRangePage + 1) * 10
   );
-  const currentEpisodeIndex = visibleVideoEpisodes.indexOf(effectiveActiveEpisode);
+  const currentEpisodeIndex = visibleVideoEpisodes.indexOf(
+    effectiveActiveEpisode
+  );
   const prevEpisodeNum =
-    currentEpisodeIndex > 0 ? visibleVideoEpisodes[currentEpisodeIndex - 1] : null;
+    currentEpisodeIndex > 0
+      ? visibleVideoEpisodes[currentEpisodeIndex - 1]
+      : null;
   const nextEpisodeNum =
     currentEpisodeIndex >= 0 && currentEpisodeIndex < totalVideoEpisodes - 1
       ? visibleVideoEpisodes[currentEpisodeIndex + 1]
@@ -208,7 +247,8 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
     goldenDawnItems[2] || goldenDawnItems[0] || GOLDEN_DAWN_ITEMS[2];
 
   const activeSubmenuMeta =
-    GOLDEN_DAWN_SUBMENU.find((item) => item.id === activeSubmenu) || GOLDEN_DAWN_SUBMENU[0];
+    GOLDEN_DAWN_SUBMENU.find((item) => item.id === activeSubmenu) ||
+    GOLDEN_DAWN_SUBMENU[0];
 
   const filteredEnergiPillars =
     selectedEnergiPillarId === 'all'
@@ -218,105 +258,910 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
   const allowDropCap =
     !textFormat || textFormat.align === 'left' || textFormat.align === 'justify';
 
-  return (
-    <div className="min-h-screen bg-[#FBF9F5] text-[#0F172A] pb-24 esoteric-white-bg">
-      {/* Top Submenu Navigation Rail — Setiap opsi submenu memiliki halaman webnya sendiri */}
-      <div className="sticky top-16 sm:top-20 z-30 bg-[#FDFCF7]/95 backdrop-blur-md border-b border-[#D4AF37]/25 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
-            <div className="hidden sm:flex flex-wrap items-center gap-2.5">
+  const proseSizeClass =
+    readerFontSize === 'normal'
+      ? 'text-base'
+      : readerFontSize === 'large'
+      ? 'text-lg'
+      : 'text-xl';
+
+  const paperBgClass =
+    readerPaperTone === 'warm'
+      ? 'bg-[#FBF9F5] border-[#D4AF37]/40'
+      : 'bg-white border-slate-200/80';
+
+  const renderReaderComfortStrip = () => (
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 py-3 px-4 rounded-xl bg-[#FBF9F5] border border-slate-200/80 text-xs">
+      <div className="flex items-center gap-2 font-serif font-bold text-[#0B1942]">
+        <SlidersHorizontal className="w-3.5 h-3.5 text-[#D4AF37]" />
+        <span>Kenyamanan Ruang Baca</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-1">
+          <span className="text-slate-500 mr-1">Ukuran Huruf:</span>
+          {(['normal', 'large', 'xlarge'] as const).map((sz) => (
+            <button
+              key={sz}
+              type="button"
+              onClick={() => setReaderFontSize(sz)}
+              className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                readerFontSize === sz
+                  ? 'bg-[#0B1942] text-amber-200'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:border-[#D4AF37]/60'
+              }`}
+            >
+              {sz === 'normal' ? 'Normal' : sz === 'large' ? 'Besar' : 'Ekstra'}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="text-slate-500 mr-1">Latar:</span>
+          {(['pure', 'warm'] as const).map((tone) => (
+            <button
+              key={tone}
+              type="button"
+              onClick={() => setReaderPaperTone(tone)}
+              className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                readerPaperTone === tone
+                  ? 'bg-[#0B1942] text-amber-200'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:border-[#D4AF37]/60'
+              }`}
+            >
+              {tone === 'pure' ? 'Putih Bersih' : 'Krem Hangat'}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderTopSubmenuRail = () => (
+    <div className="sticky top-16 lg:top-20 z-30 bg-[#FDFCF7]/95 backdrop-blur-md border-b border-[#D4AF37]/25 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 lg:px-8 py-2.5 lg:py-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onBackToBeranda}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-amber-800" />
+              <span>Beranda Sanctum</span>
+            </button>
+            {onOpenFounderDashboard && (
               <button
                 type="button"
-                onClick={onBackToBeranda}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                onClick={onOpenFounderDashboard}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1942] hover:bg-[#141888] text-[#D4AF37] border border-[#D4AF37]/40 text-xs font-bold transition-colors cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5 text-amber-800" />
-                Beranda Sanctum
+                <Crown className="w-3.5 h-3.5" />
+                <span>Kelola di Dasbor Pendiri</span>
               </button>
-              {onOpenFounderDashboard && (
-                <button
-                  type="button"
-                  onClick={onOpenFounderDashboard}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1942] hover:bg-[#141888] text-[#D4AF37] border border-[#D4AF37]/40 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <Crown className="w-3.5 h-3.5" />
-                  <span>Kelola di Dasbor Pendiri</span>
-                </button>
-              )}
-              <div className="hidden lg:flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800">
-                <Sun className="w-4 h-4 text-[#D4AF37]" />
-                <span>Golden Dawn · {activeSubmenuMeta.code}</span>
-              </div>
+            )}
+            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800">
+              <Sun className="w-4 h-4 text-[#D4AF37]" />
+              <span>Golden Dawn · {activeSubmenuMeta.code}</span>
             </div>
+          </div>
 
-            {/* Submenu Tabs */}
-            <div
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full min-w-0 pb-0.5 sm:pb-0"
-              role="tablist"
-              aria-label="Submenu Halaman Web Golden Dawn"
-            >
-              {GOLDEN_DAWN_SUBMENU.map((item) => {
-                const isActive = activeSubmenu === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => onSelectSubmenu(item.id)}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                      isActive
-                        ? 'bg-[#0B1942] text-amber-200 shadow-sm border border-[#D4AF37]/50'
-                        : 'bg-white text-slate-700 hover:bg-amber-50/70 hover:text-[#0B1942] border border-slate-200/80'
-                    }`}
-                  >
-                    <span className="text-[10px] font-mono opacity-75">{item.code}</span>
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          <div
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full min-w-0 pb-0.5 lg:pb-0 lg:flex-wrap"
+            role="tablist"
+            aria-label="Submenu Halaman Web Golden Dawn"
+          >
+            {GOLDEN_DAWN_SUBMENU.map((item) => {
+              const isActive = activeSubmenu === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setReadingConceptItem(null);
+                    setReadingEnergiPillar(null);
+                    onSelectSubmenu(item.id);
+                    scrollToTop();
+                  }}
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                    isActive
+                      ? 'bg-[#0B1942] text-amber-200 shadow-sm border border-[#D4AF37]/50'
+                      : 'bg-white text-slate-700 hover:bg-amber-50/70 hover:text-[#0B1942] border border-slate-200/80'
+                  }`}
+                >
+                  <span className="text-[10px] font-mono opacity-75">
+                    {item.code}
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
+    </div>
+  );
+
+  // =========================================================================
+  // KARTU KATALOG A: KONSEP & KAJIAN GOLDEN DAWN (GoldenDawnConceptBlogItem)
+  // =========================================================================
+  const renderConceptBlogCard = (
+    item: GoldenDawnConceptBlogItem,
+    idx: number
+  ) => {
+    const readerState = getGoldenDawnItemReaderState(item, 1);
+    const isRead = readBlogIds.includes(item.id);
+
+    return (
+      <article
+        key={item.id}
+        className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group"
+      >
+        {/* Cover Image (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-[#0B1942] overflow-hidden rounded-t-2xl border-b border-slate-100">
+          <ResilientImage
+            src={item.image}
+            alt={item.title}
+            fallbackLabel={item.code}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+          {isRead && (
+            <div className="absolute top-3 right-3 px-2.5 py-1 rounded bg-emerald-900/90 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              <span>Selesai Dibaca</span>
+            </div>
+          )}
+        </div>
+
+        {/* Card Content */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest truncate max-w-[180px]">
+                  {item.code}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 truncate max-w-[160px]">
+                  {item.category}
+                </span>
+              </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                Kajian {String(idx + 1).padStart(2, '0')} · {readerState.totalPages}{' '}
+                Hal
+              </span>
+            </div>
+
+            <h2 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+              <button
+                type="button"
+                id={`btn-open-gd-blog-${item.id}`}
+                onClick={() => openConceptReader(item, 1)}
+                className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+              >
+                {item.title}
+              </button>
+            </h2>
+
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {readerState.excerpt}
+            </p>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-slate-500 truncate">
+              {item.author}
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Baca Kajian</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  // =========================================================================
+  // KARTU KATALOG B: PILAR ENERGI EMAS (GoldenDawnEnergiEmasPillar)
+  // =========================================================================
+  const renderEnergiEmasCard = (
+    pillar: GoldenDawnEnergiEmasPillar,
+    idx: number
+  ) => {
+    const readerState = getEnergiEmasPillarReaderState(pillar, 1);
+    const isRead = readEnergiIds.includes(pillar.id);
+
+    return (
+      <article
+        key={pillar.id}
+        className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group"
+      >
+        {/* Pillar Illustration Cover (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-[#0B1942] overflow-hidden rounded-t-2xl border-b border-slate-100">
+          <ResilientImage
+            src={pillar.image}
+            alt={pillar.title}
+            fallbackLabel={pillar.code}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+          {isRead && (
+            <div className="absolute top-3 right-3 px-2.5 py-1 rounded bg-emerald-900/90 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              <span>Selesai Dipelajari</span>
+            </div>
+          )}
+        </div>
+
+        {/* Card Content */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest truncate max-w-[175px]">
+                  {pillar.code}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 inline-flex items-center gap-1">
+                  {idx % 3 === 0 ? (
+                    <Compass className="w-3 h-3 text-[#D4AF37]" />
+                  ) : idx % 3 === 1 ? (
+                    <Award className="w-3 h-3 text-[#D4AF37]" />
+                  ) : (
+                    <Shield className="w-3 h-3 text-[#D4AF37]" />
+                  )}
+                  <span>{pillar.orderLabel}</span>
+                </span>
+              </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                {readerState.totalPages} Hal Esai
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                <button
+                  type="button"
+                  id={`btn-open-energi-${pillar.id}`}
+                  onClick={() => openEnergiEmasReader(pillar, 1)}
+                  className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                >
+                  {pillar.title}
+                </button>
+              </h2>
+              <p className="font-serif text-xs font-semibold text-[#141888] line-clamp-1">
+                {pillar.subtitle}
+              </p>
+            </div>
+
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {readerState.excerpt}
+            </p>
+
+            <div className="rounded-xl bg-[#FBF9F5] border border-slate-200/80 px-3.5 py-2.5 space-y-0.5">
+              <span className="block text-[10px] font-mono uppercase tracking-wider text-amber-800 font-semibold">
+                Esai Terkait
+              </span>
+              <p className="font-serif text-xs font-bold text-[#0B1942] line-clamp-1">
+                {pillar.blogItem.title}
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-slate-500 truncate">
+              {pillar.corePrinciples.length} Prinsip Inti
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Selami Pilar Energi Emas</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  // =========================================================================
+  // FASE 2A: RUANG BACA PENUH — KONSEP & KAJIAN GOLDEN DAWN
+  // =========================================================================
+  if (readingConceptItem) {
+    const readerState = getGoldenDawnItemReaderState(
+      readingConceptItem,
+      readingConceptPage
+    );
+    const isRead = readBlogIds.includes(readingConceptItem.id);
+    const useDropCap = readerState.currentPage === 1 && allowDropCap;
+
+    return (
+      <main id="goldenDawnArticleReader" className="flex-1 esoteric-white-bg pb-24">
+        {renderTopSubmenuRail()}
+
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-10">
+          {/* Top Navigation Strip */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingConceptItem(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Golden Dawn</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingConceptItem(null);
+                  onSelectSubmenu('apa-itu-golden-dawn');
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FBF9F5] border border-slate-200 hover:border-[#D4AF37]/60 text-xs font-semibold text-slate-700 hover:text-[#0B1942] transition cursor-pointer"
+              >
+                <span>Apa Itu Golden Dawn?</span>
+              </button>
+            </div>
+
+            {onOpenFounderDashboard && (
+              <button
+                type="button"
+                onClick={onOpenFounderDashboard}
+                className="self-start lg:self-auto min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-bold transition cursor-pointer"
+              >
+                <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Kelola di Dasbor Pendiri</span>
+              </button>
+            )}
+          </div>
+
+          {/* Authoritative Navy-Gold Header */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {readingConceptItem.code}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {readingConceptItem.category}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
+                Halaman {readerState.currentPage} dari {readerState.totalPages}
+              </span>
+            </div>
+
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {readingConceptItem.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs lg:text-sm text-slate-600 font-medium">
+              <span>Ditulis oleh {readingConceptItem.author}</span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span>{readingConceptItem.date}</span>
+            </div>
+
+            <div className="tbi-gold-hairline w-32" />
+
+            <figure className="pt-2">
+              <div className="relative aspect-[16/9] max-h-[480px] w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-xl bg-slate-100">
+                <ResilientImage
+                  src={readingConceptItem.image}
+                  alt={readingConceptItem.title}
+                  fallbackLabel={readingConceptItem.code}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </figure>
+          </header>
+
+          {/* Centered Comfortable Serif Reading Column */}
+          <div
+            className={`max-w-3xl mx-auto rounded-2xl border shadow-sm p-6 lg:p-12 space-y-8 transition-colors ${paperBgClass}`}
+          >
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+              <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                Kajian Golden Dawn · Halaman{' '}
+                {String(readerState.currentPage).padStart(2, '0')}
+              </span>
+              <span className="text-xs text-slate-500 font-serif tabular-nums">
+                {readerState.currentPage} / {readerState.totalPages}
+              </span>
+            </div>
+
+            {renderReaderComfortStrip()}
+
+            {/* Primary Narrative Lead on Page 1 when distinct from pages[0] */}
+            {readerState.currentPage === 1 && readerState.hasDistinctLead && (
+              <p
+                className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed whitespace-pre-line ${
+                  useDropCap ? 'tbi-editorial-dropcap' : ''
+                }`}
+                style={getFormattedTextStyle(textFormat)}
+              >
+                {readingConceptItem.description}
+              </p>
+            )}
+
+            {/* Active Page Content from pages[] */}
+            <div
+              className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed space-y-6 whitespace-pre-line`}
+              style={getFormattedTextStyle(textFormat)}
+            >
+              {readerState.paragraphs.map((paragraph, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0 && useDropCap && !readerState.hasDistinctLead
+                      ? 'tbi-editorial-dropcap'
+                      : ''
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            <SanctumPaginationBar
+              currentPage={readerState.currentPage}
+              totalPages={readerState.totalPages}
+              onPageChange={(nextPage) => {
+                setReadingConceptPage(nextPage);
+                scrollToTop();
+              }}
+            />
+
+            <div className="pt-6 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingConceptItem(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Golden Dawn</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleReadBlog(readingConceptItem.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer self-start lg:self-auto ${
+                  isRead
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />
+                <span>
+                  {isRead
+                    ? 'Kajian Telah Ditandai Selesai'
+                    : 'Tandai Selesai Dibaca'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <BetaReadingJourneyBar
+          currentView="golden-dawn"
+          currentStepIndex={4}
+          currentStepTitle={`Golden Dawn · ${readingConceptItem.code}`}
+          fontScale={fontScale}
+          onChangeFontScale={onChangeFontScale}
+          relatedItems={[
+            {
+              label: '← Kembali ke Golden Dawn',
+              onClick: () => {
+                setReadingConceptItem(null);
+                scrollToTop();
+              },
+            },
+            ...GOLDEN_DAWN_SUBMENU.map((item) => ({
+              label: item.label,
+              active: activeSubmenu === item.id,
+              onClick: () => {
+                setReadingConceptItem(null);
+                onSelectSubmenu(item.id);
+              },
+            })),
+          ]}
+          prevTarget={{
+            label: 'Kembali: Kapsul Waktu',
+            onClick: () =>
+              onNavigatePublicTarget
+                ? onNavigatePublicTarget('kapsul-waktu', 'apa-itu-kapsul-waktu')
+                : onBackToBeranda(),
+          }}
+          nextTarget={
+            onNavigatePublicTarget
+              ? {
+                  label: 'Lanjut: Donatur Abadi (Tahap 5)',
+                  onClick: () =>
+                    onNavigatePublicTarget('donatur-abadi', 'profil-donatur'),
+                }
+              : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // FASE 2B: RUANG BACA PENUH — PILAR ENERGI EMAS (GoldenDawnEnergiEmasPillar)
+  // =========================================================================
+  if (readingEnergiPillar) {
+    const readerState = getEnergiEmasPillarReaderState(
+      readingEnergiPillar,
+      readingEnergiPage
+    );
+    const isRead = readEnergiIds.includes(readingEnergiPillar.id);
+    const useEssayDropCap = readerState.currentPage === 1 && allowDropCap;
+
+    return (
+      <main id="energiEmasArticleReader" className="flex-1 esoteric-white-bg pb-24">
+        {renderTopSubmenuRail()}
+
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-10">
+          {/* Top Navigation Strip */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingEnergiPillar(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Energi Emas</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingEnergiPillar(null);
+                  onSelectSubmenu('golden-dawn');
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FBF9F5] border border-slate-200 hover:border-[#D4AF37]/60 text-xs font-semibold text-slate-700 hover:text-[#0B1942] transition cursor-pointer"
+              >
+                <span>Kajian Golden Dawn</span>
+              </button>
+            </div>
+
+            {onOpenFounderDashboard && (
+              <button
+                type="button"
+                onClick={onOpenFounderDashboard}
+                className="self-start lg:self-auto min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-bold transition cursor-pointer"
+              >
+                <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Kelola di Dasbor Pendiri</span>
+              </button>
+            )}
+          </div>
+
+          {/* Authoritative Navy-Gold Header */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {readingEnergiPillar.code}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {readingEnergiPillar.orderLabel}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
+                Esai Halaman {readerState.currentPage} dari{' '}
+                {readerState.totalPages}
+              </span>
+            </div>
+
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {readingEnergiPillar.title}
+            </h1>
+
+            <p className="font-serif text-base lg:text-xl font-semibold text-[#141888] leading-snug">
+              {readingEnergiPillar.subtitle}
+            </p>
+
+            <div className="tbi-gold-hairline w-32" />
+
+            <figure className="pt-2">
+              <div className="relative aspect-[16/9] max-h-[480px] w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-xl bg-slate-100">
+                <ResilientImage
+                  src={readingEnergiPillar.image}
+                  alt={readingEnergiPillar.title}
+                  fallbackLabel={readingEnergiPillar.code}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </figure>
+          </header>
+
+          {/* Centered Comfortable Serif Reading Column */}
+          <div
+            className={`max-w-3xl mx-auto rounded-2xl border shadow-sm p-6 lg:p-12 space-y-10 transition-colors ${paperBgClass}`}
+          >
+            {renderReaderComfortStrip()}
+
+            {/* 1. Deskripsi Pilar Energi Emas */}
+            <section className="space-y-5">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
+                <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                  Uraian Pilar · {readingEnergiPillar.title}
+                </span>
+                <span className="text-xs font-mono text-slate-500">
+                  {readingEnergiPillar.code}
+                </span>
+              </div>
+
+              {readerState.hasDistinctPillarLead && (
+                <p
+                  className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed whitespace-pre-line ${
+                    allowDropCap ? 'tbi-editorial-dropcap' : ''
+                  }`}
+                  style={getFormattedTextStyle(textFormat)}
+                >
+                  {readingEnergiPillar.description}
+                </p>
+              )}
+
+              <div
+                className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed space-y-5 whitespace-pre-line`}
+                style={getFormattedTextStyle(textFormat)}
+              >
+                {readerState.pillarParagraphs.map((p, idx) => (
+                  <p
+                    key={idx}
+                    className={
+                      idx === 0 &&
+                      allowDropCap &&
+                      !readerState.hasDistinctPillarLead
+                        ? 'tbi-editorial-dropcap'
+                        : ''
+                    }
+                  >
+                    {p}
+                  </p>
+                ))}
+              </div>
+            </section>
+
+            {/* 2. Kotak Highlight Prinsip Inti */}
+            {readingEnergiPillar.corePrinciples.length > 0 && (
+              <aside
+                aria-label={`Prinsip Inti ${readingEnergiPillar.title}`}
+                className="rounded-2xl bg-[#FBF9F5] border border-[#D4AF37]/50 p-6 lg:p-7 space-y-4"
+              >
+                <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-[#0B1942] flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#D4AF37]" />
+                  <span>Prinsip Inti {readingEnergiPillar.title}</span>
+                </p>
+                <ul className="space-y-3">
+                  {readingEnergiPillar.corePrinciples.map((principle, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-3 text-sm lg:text-base text-slate-700 leading-relaxed"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-[#0B1942] text-[#D4AF37] font-mono text-xs flex items-center justify-center shrink-0 mt-0.5 font-bold">
+                        {i + 1}
+                      </span>
+                      <span>{principle}</span>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+
+            {/* 3. Esai Konsep Terkait Lengkap (Multi-Halaman) */}
+            <section className="pt-6 border-t border-[#D4AF37]/30 space-y-6">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                    Esai Pendalaman Pilar · Halaman {readerState.currentPage}{' '}
+                    dari {readerState.totalPages}
+                  </span>
+                  <span className="text-xs font-mono text-slate-500">
+                    {readingEnergiPillar.blogItem.code}
+                  </span>
+                </div>
+
+                <h2 className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] leading-snug">
+                  {readingEnergiPillar.blogItem.title}
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2.5 text-xs lg:text-sm text-slate-600 font-medium">
+                  <span>Ditulis oleh {readingEnergiPillar.blogItem.author}</span>
+                  <span aria-hidden="true" className="text-[#D4AF37]">
+                    ·
+                  </span>
+                  <span>{readingEnergiPillar.blogItem.date}</span>
+                </div>
+              </div>
+
+              {readerState.currentPage === 1 &&
+                readerState.hasDistinctEssayLead && (
+                  <p
+                    className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed whitespace-pre-line ${
+                      useEssayDropCap ? 'tbi-editorial-dropcap' : ''
+                    }`}
+                    style={getFormattedTextStyle(textFormat)}
+                  >
+                    {readingEnergiPillar.blogItem.description}
+                  </p>
+                )}
+
+              <div
+                className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed space-y-6 whitespace-pre-line`}
+                style={getFormattedTextStyle(textFormat)}
+              >
+                {readerState.essayParagraphs.map((paragraph, pIdx) => (
+                  <p
+                    key={pIdx}
+                    className={
+                      pIdx === 0 &&
+                      useEssayDropCap &&
+                      !readerState.hasDistinctEssayLead
+                        ? 'tbi-editorial-dropcap'
+                        : ''
+                    }
+                  >
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+
+              <SanctumPaginationBar
+                currentPage={readerState.currentPage}
+                totalPages={readerState.totalPages}
+                onPageChange={(nextPage) => {
+                  setReadingEnergiPage(nextPage);
+                  scrollToTop();
+                }}
+              />
+            </section>
+
+            <div className="pt-6 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingEnergiPillar(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Energi Emas</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleReadEnergi(readingEnergiPillar.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer self-start lg:self-auto ${
+                  isRead
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />
+                <span>
+                  {isRead
+                    ? 'Pilar Telah Ditandai Selesai'
+                    : 'Tandai Pilar Selesai Dipelajari'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <BetaReadingJourneyBar
+          currentView="golden-dawn"
+          currentStepIndex={4}
+          currentStepTitle={`Energi Emas · ${readingEnergiPillar.title}`}
+          fontScale={fontScale}
+          onChangeFontScale={onChangeFontScale}
+          relatedItems={[
+            {
+              label: '← Kembali ke Energi Emas',
+              onClick: () => {
+                setReadingEnergiPillar(null);
+                scrollToTop();
+              },
+            },
+            ...GOLDEN_DAWN_SUBMENU.map((item) => ({
+              label: item.label,
+              active: activeSubmenu === item.id,
+              onClick: () => {
+                setReadingEnergiPillar(null);
+                onSelectSubmenu(item.id);
+              },
+            })),
+          ]}
+          prevTarget={{
+            label: 'Kembali: Kapsul Waktu',
+            onClick: () =>
+              onNavigatePublicTarget
+                ? onNavigatePublicTarget('kapsul-waktu', 'apa-itu-kapsul-waktu')
+                : onBackToBeranda(),
+          }}
+          nextTarget={
+            onNavigatePublicTarget
+              ? {
+                  label: 'Lanjut: Donatur Abadi (Tahap 5)',
+                  onClick: () =>
+                    onNavigatePublicTarget('donatur-abadi', 'profil-donatur'),
+                }
+              : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // FASE 1: KATALOG KARTU EDITORIAL (BLOG GAMBAR-KLIK-ARTIKEL)
+  // =========================================================================
+  return (
+    <div className="min-h-screen bg-[#FBF9F5] text-[#0F172A] pb-24 esoteric-white-bg">
+      {renderTopSubmenuRail()}
 
       {/* =====================================================================
-          HALAMAN WEB 1: APA ITU GOLDEN DAWN? & MATERI KONSEP BLOG
+          HALAMAN WEB 1: APA ITU GOLDEN DAWN?
          ===================================================================== */}
       {activeSubmenu === 'apa-itu-golden-dawn' && (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-14">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8 pt-10 lg:pt-12 space-y-14">
           {/* Hero Card: Apa Itu Golden Dawn? */}
           <section className="relative rounded-2xl overflow-hidden border border-[#D4AF37]/40 bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white shadow-xl">
             <div className="grid grid-cols-1 lg:grid-cols-12">
-              <div className="lg:col-span-7 p-8 sm:p-10 lg:p-12 flex flex-col justify-between space-y-7">
+              <div className="lg:col-span-7 p-6 lg:p-12 flex flex-col justify-between space-y-7">
                 <div className="space-y-5">
                   <div className="inline-flex items-center gap-2 text-[#D4AF37] text-[11px] font-mono uppercase tracking-[0.2em]">
                     <Sun className="w-3.5 h-3.5" />
-                    <span>Halaman Web 01 · Apa Itu Golden Dawn?</span>
+                    <span>Golden Dawn · Kurikulum Pencerahan</span>
                   </div>
-                  <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.12] [text-wrap:balance]">
+                  <h1 className="font-serif text-3xl lg:text-5xl font-bold tracking-tight text-white leading-[1.12] [text-wrap:balance]">
                     Apa Itu Golden Dawn?
                   </h1>
                   <div className="tbi-gold-hairline w-28" />
                   <p
-                    className={`tbi-reading-prose text-slate-200 text-base sm:text-[17px] leading-relaxed ${
+                    className={`tbi-reading-prose text-slate-200 text-base leading-relaxed ${
                       allowDropCap ? 'tbi-editorial-dropcap-dark' : ''
                     }`}
                     style={getFormattedTextStyle(textFormat)}
                   >
-                    <strong>Golden Dawn</strong> (Fajar Keemasan) di dalam Sanctum{' '}
-                    <em>The Brothers Influence</em> adalah ruang kurikulum pencerahan intelektual,
-                    visual, dan strategis yang memadukan <strong>Materi Konsep Blog</strong>,
-                    kajian simbolik <strong>Golden Dawn (Gambar, Judul, Deskripsi)</strong>, arsip{' '}
-                    <strong>Media Video (1–100)</strong>, serta penguasaan{' '}
-                    <strong>Energi Emas</strong> melalui tiga pilar utama:{' '}
-                    <em>2 Persimpangan</em>, <em>Kemuliaan Independen</em>, dan{' '}
-                    <em>Matriks Pertempuran</em>.
+                    <strong>Golden Dawn</strong> (Fajar Keemasan) di dalam
+                    Sanctum <em>The Brothers Influence</em> adalah ruang
+                    kurikulum pencerahan intelektual, visual, dan strategis yang
+                    memadukan <strong>Kajian Konsep Blog</strong>, arsip
+                    simbolik{' '}
+                    <strong>Golden Dawn (Gambar, Judul, Deskripsi)</strong>,
+                    koleksi <strong>Media Video (1–100)</strong>, serta
+                    penguasaan <strong>Energi Emas</strong> melalui tiga pilar
+                    utama: <em>2 Persimpangan</em>, <em>Kemuliaan Independen</em>
+                    , dan <em>Matriks Pertempuran</em>.
                   </p>
                 </div>
 
-                {/* Ringkasan Struktur Materi Konsep Blog */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 items-stretch">
+                {/* Ringkasan Struktur 3 Pilar (Mobile 1 col / Desktop 3 col) */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 pt-2 items-stretch">
                   <div className="p-4 rounded-xl bg-white/[0.06] border border-[#D4AF37]/25 backdrop-blur-sm flex flex-col justify-between">
                     <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#D4AF37] mb-1.5">
                       01 · Golden Dawn
@@ -325,7 +1170,8 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                       Gambar, Judul, Deskripsi
                     </div>
                     <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                      6 Materi Konsep Blog visual & naskah PDF Halaman 1 dari 100.
+                      Kajian artikel editorial lengkap &amp; naskah multi-halaman
+                      terstandarisasi.
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-white/[0.06] border border-[#D4AF37]/25 backdrop-blur-sm flex flex-col justify-between">
@@ -336,7 +1182,8 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                       Video, Judul, Deskripsi · 1–100
                     </div>
                     <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                      100 Episode Media Video terstruktur beserta ulasan konsep blog.
+                      100+ Episode Media Video terstruktur beserta catatan
+                      konseptual.
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-white/[0.06] border border-[#D4AF37]/25 backdrop-blur-sm flex flex-col justify-between">
@@ -344,10 +1191,12 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                       03 · Energi Emas
                     </div>
                     <div className="font-serif font-semibold text-sm text-white">
-                      2 Persimpangan · Kemuliaan Independen · Matriks Pertempuran
+                      2 Persimpangan · Kemuliaan Independen · Matriks
+                      Pertempuran
                     </div>
                     <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                      Tiga pilar kedaulatan kesadaran dan strategi penguasaan diri.
+                      Tiga pilar kedaulatan kesadaran dan strategi penguasaan
+                      diri.
                     </p>
                   </div>
                 </div>
@@ -355,24 +1204,27 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => openBlogReader(primaryGoldenDawnBlog, 1)}
+                    onClick={() => openConceptReader(primaryGoldenDawnBlog, 1)}
                     className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#D4AF37] hover:bg-amber-400 text-[#0B1942] font-bold text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
                   >
                     <BookOpen className="w-4 h-4" />
-                    Baca Materi Konsep Blog (Halaman 1 dari 100)
+                    <span>Baca Kajian Pembuka</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => onSelectSubmenu('golden-dawn')}
+                    onClick={() => {
+                      onSelectSubmenu('golden-dawn');
+                      scrollToTop();
+                    }}
                     className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-medium text-xs transition-all cursor-pointer"
                   >
-                    Buka Halaman Golden Dawn
+                    <span>Jelajahi Kajian Golden Dawn</span>
                     <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
                   </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-5 relative min-h-[300px] lg:min-h-full bg-[#081231] overflow-hidden group">
+              <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-full bg-[#081231] overflow-hidden group">
                 <ResilientImage
                   src={primaryGoldenDawnBlog.image}
                   alt="Apa Itu Golden Dawn"
@@ -385,261 +1237,254 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                     Arsip Konseptual Golden Dawn
                   </div>
                   <div className="font-serif text-sm font-semibold text-white mt-0.5">
-                    Materi Konsep Blog · Halaman PDF 1 dari 100
+                    Kurikulum Kajian Editorial &amp; Visual Multi-Halaman
                   </div>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                    Setiap opsi submenu memiliki halaman webnya sendiri yang dapat dijelajahi secara
-                    mandiri.
+                    Klik setiap kartu untuk masuk ke ruang baca artikel lengkap
+                    tanpa gangguan.
                   </p>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Portal Dedikasi: Setiap Opsi Submenu Memiliki Halaman Webnya Sendiri */}
+          {/* Portal 3 Submenu Utama Golden Dawn (Mobile 1-col / PC 3-col) */}
           <section className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#D4AF37]/25 pb-4">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#D4AF37]/25 pb-4">
               <div>
                 <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800 font-semibold">
-                  Materi Konsep Blog · Struktur Kurikulum Golden Dawn
+                  Struktur Kurikulum · Tiga Kanal Utama
                 </div>
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1942] mt-1 [text-wrap:balance]">
-                  3 Pilar Utama Materi Konsep Blog Golden Dawn
+                <h2 className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] mt-1 [text-wrap:balance]">
+                  3 Pilar Kanal Golden Dawn
                 </h2>
               </div>
               <span className="text-xs text-slate-600 font-medium">
-                Pilih salah satu pilar di bawah untuk membuka halaman web khusus masing-masing submenu
+                Pilih kanal di bawah untuk membuka galeri kajian, video, atau
+                pilar Energi Emas
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-              {/* Card 1: Golden Dawn */}
-              <div className="h-full group rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 overflow-hidden flex flex-col justify-between">
-                <div>
-                  <div className="aspect-[16/10] overflow-hidden relative bg-[#0B1942]">
-                    <ResilientImage
-                      src={primaryGoldenDawnBlog.image}
-                      alt="Golden Dawn: Gambar, Judul, Deskripsi"
-                      fallbackLabel="GD-01 · Golden Dawn"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/70 via-transparent to-transparent" />
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#0B1942]/90 text-amber-200 text-[10px] font-mono uppercase tracking-[0.18em] border border-[#D4AF37]/40">
-                      Halaman Web · GD-01
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+              {/* Portal 1: Golden Dawn */}
+              <article className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group">
+                <div className="aspect-[16/10] overflow-hidden relative bg-[#0B1942] rounded-t-2xl border-b border-slate-100">
+                  <ResilientImage
+                    src={primaryGoldenDawnBlog.image}
+                    alt="Golden Dawn: Gambar, Judul, Deskripsi"
+                    fallbackLabel="GD-01"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+                </div>
+                <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest">
+                        GD-01
+                      </span>
+                      <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 inline-flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3 text-[#D4AF37]" />
+                        <span>Kajian Konsep</span>
+                      </span>
                     </div>
-                  </div>
-                  <div className="p-6 space-y-3">
-                    <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.18em] text-amber-800 font-semibold">
-                      <ImageIcon className="w-3.5 h-3.5 text-[#D4AF37]" />
-                      <span>Golden Dawn</span>
-                    </div>
-                    <h3 className="font-serif text-xl font-bold text-[#0B1942] leading-snug">
-                      Golden Dawn: Gambar, Judul, Deskripsi
+                    <h3 className="font-serif text-lg lg:text-xl font-bold text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectSubmenu('golden-dawn');
+                          scrollToTop();
+                        }}
+                        className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                      >
+                        Golden Dawn: Gambar, Judul, Deskripsi
+                      </button>
                     </h3>
-                    <div className="tbi-gold-hairline w-14" />
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      Menyajikan koleksi Materi Konsep Blog Golden Dawn lengkap dengan{' '}
-                      <strong>Gambar</strong> simbolis, <strong>Judul</strong> terstandarisasi,{' '}
-                      <strong>Deskripsi</strong> filosofis, serta pembaca PDF Halaman 1 dari 100.
+                    <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                      Menyajikan koleksi kajian editorial Golden Dawn lengkap
+                      dengan gambar simbolis, judul terstandarisasi, serta
+                      uraian multi-halaman.
                     </p>
                   </div>
+                  <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-slate-500">
+                      {goldenDawnItems.length} Kajian
+                    </span>
+                    <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1">
+                      <span>Buka Kajian Golden Dawn</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
                 </div>
-                <div className="px-6 pb-6 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => onSelectSubmenu('golden-dawn')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>Buka Halaman Golden Dawn</span>
-                    <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                  </button>
-                </div>
-              </div>
+              </article>
 
-              {/* Card 2: Media Video 1-100 */}
-              <div className="h-full group rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 overflow-hidden flex flex-col justify-between">
-                <div>
-                  <div className="aspect-[16/10] overflow-hidden relative bg-[#0B1942]">
-                    <ResilientImage
-                      src={secondaryGoldenDawnBlog.image}
-                      alt="Media Video: Video, Judul, Deskripsi 1-100"
-                      fallbackLabel="GD-02 · Media Video"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/70 via-transparent to-transparent" />
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#0B1942]/90 text-amber-200 text-[10px] font-mono uppercase tracking-[0.18em] border border-[#D4AF37]/40">
-                      Halaman Web · GD-02
+              {/* Portal 2: Media Video 1-100 */}
+              <article className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group">
+                <div className="aspect-[16/10] overflow-hidden relative bg-[#0B1942] rounded-t-2xl border-b border-slate-100">
+                  <ResilientImage
+                    src={secondaryGoldenDawnBlog.image}
+                    alt="Media Video: Video, Judul, Deskripsi 1-100"
+                    fallbackLabel="GD-02"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+                </div>
+                <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest">
+                        GD-02
+                      </span>
+                      <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 inline-flex items-center gap-1">
+                        <Video className="w-3 h-3 text-[#D4AF37]" />
+                        <span>Media Video</span>
+                      </span>
                     </div>
-                  </div>
-                  <div className="p-6 space-y-3">
-                    <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.18em] text-amber-800 font-semibold">
-                      <Video className="w-3.5 h-3.5 text-[#D4AF37]" />
-                      <span>Media Video (1–100)</span>
-                    </div>
-                    <h3 className="font-serif text-xl font-bold text-[#0B1942] leading-snug">
-                      Media Video: Video, Judul, Deskripsi. 1–100
+                    <h3 className="font-serif text-lg lg:text-xl font-bold text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectSubmenu('media-video');
+                          scrollToTop();
+                        }}
+                        className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                      >
+                        Media Video: Video, Judul, Deskripsi (1–100)
+                      </button>
                     </h3>
-                    <div className="tbi-gold-hairline w-14" />
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      Halaman khusus pemutar <strong>Video</strong> interaktif yang memuat{' '}
-                      <strong>Judul</strong> dan <strong>Deskripsi</strong> terperinci untuk{' '}
-                      <strong>Episode 1 hingga 100</strong> dalam kurikulum Golden Dawn.
+                    <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                      Halaman khusus pemutar video interaktif dan katalog
+                      episode terstruktur untuk materi visual Golden Dawn.
                     </p>
                   </div>
+                  <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-slate-500">
+                      {totalVideoEpisodes} Episode
+                    </span>
+                    <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1">
+                      <span>Buka Media Video</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
                 </div>
-                <div className="px-6 pb-6 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => onSelectSubmenu('media-video')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>Buka Halaman Media Video (1–100)</span>
-                    <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                  </button>
-                </div>
-              </div>
+              </article>
 
-              {/* Card 3: Energi Emas */}
-              <div className="h-full group rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 overflow-hidden flex flex-col justify-between">
-                <div>
-                  <div className="aspect-[16/10] overflow-hidden relative bg-[#0B1942]">
-                    <ResilientImage
-                      src={tertiaryGoldenDawnBlog.image}
-                      alt="Energi Emas: 2 Persimpangan, Kemuliaan Independen, Matriks Pertempuran"
-                      fallbackLabel="GD-03 · Energi Emas"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/70 via-transparent to-transparent" />
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#0B1942]/90 text-amber-200 text-[10px] font-mono uppercase tracking-[0.18em] border border-[#D4AF37]/40">
-                      Halaman Web · GD-03
+              {/* Portal 3: Energi Emas */}
+              <article className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group">
+                <div className="aspect-[16/10] overflow-hidden relative bg-[#0B1942] rounded-t-2xl border-b border-slate-100">
+                  <ResilientImage
+                    src={tertiaryGoldenDawnBlog.image}
+                    alt="Energi Emas: 2 Persimpangan, Kemuliaan Independen, Matriks Pertempuran"
+                    fallbackLabel="GD-03"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+                </div>
+                <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest">
+                        GD-03
+                      </span>
+                      <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 inline-flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 text-[#D4AF37]" />
+                        <span>Energi Emas</span>
+                      </span>
                     </div>
-                  </div>
-                  <div className="p-6 space-y-3">
-                    <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.18em] text-amber-800 font-semibold">
-                      <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-                      <span>Energi Emas</span>
-                    </div>
-                    <h3 className="font-serif text-xl font-bold text-[#0B1942] leading-snug">
-                      Energi Emas: 2 Persimpangan, Kemuliaan Independen, Matriks Pertempuran
+                    <h3 className="font-serif text-lg lg:text-xl font-bold text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectSubmenu('energi-emas');
+                          scrollToTop();
+                        }}
+                        className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                      >
+                        Energi Emas: 2 Persimpangan, Kemuliaan Independen,
+                        Matriks Pertempuran
+                      </button>
                     </h3>
-                    <div className="tbi-gold-hairline w-14" />
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      Halaman khusus tiga pilar <strong>Energi Emas</strong>:{' '}
-                      <strong>2 Persimpangan</strong>, <strong>Kemuliaan Independen</strong>, dan{' '}
-                      <strong>Matriks Pertempuran</strong> beserta Konsep Blog (Halaman 1–100).
+                    <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                      Tiga pilar utama kesadaran dan strategi penguasaan diri
+                      beserta esai pendalaman multi-halaman.
                     </p>
                   </div>
+                  <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-slate-500">
+                      {energiEmasPillars.length} Pilar Utama
+                    </span>
+                    <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1">
+                      <span>Buka Energi Emas</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
                 </div>
-                <div className="px-6 pb-6 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => onSelectSubmenu('energi-emas')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>Buka Halaman Energi Emas</span>
-                    <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                  </button>
-                </div>
-              </div>
+              </article>
             </div>
           </section>
 
-          {/* Daftar Materi Konsep Blog di Halaman Pengantar */}
-          <section className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D4AF37]/25 pb-4">
+          {/* Galeri Kajian Pilihan Golden Dawn (Mobile 1-col / PC 3-col) */}
+          <section className="space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#D4AF37]/25 pb-4">
               <div>
                 <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800 font-semibold">
-                  Arsip Bacaan Utama · Materi Konsep Blog
+                  Arsip Bacaan Utama · Kajian Editorial
                 </span>
-                <h3 className="font-serif text-2xl font-bold text-[#0B1942] mt-1">
-                  Pengantar Materi Konsep Blog Golden Dawn
-                </h3>
+                <h2 className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] mt-1">
+                  Kajian Pilihan Golden Dawn
+                </h2>
               </div>
               <button
                 type="button"
-                onClick={() => onSelectSubmenu('golden-dawn')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1942] hover:text-amber-800 transition-colors cursor-pointer"
+                onClick={() => {
+                  onSelectSubmenu('golden-dawn');
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-serif font-bold text-[#0B1942] hover:text-amber-800 transition-colors cursor-pointer self-start lg:self-auto"
               >
-                <span>Lihat Seluruh Galeri Golden Dawn</span>
+                <span>Lihat Seluruh Kajian Golden Dawn</span>
                 <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-              {goldenDawnItems.slice(0, 4).map((blog) => (
-                <div
-                  key={blog.id}
-                  className="h-full group flex flex-col sm:flex-row gap-4 p-4 rounded-2xl border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-md bg-[#FBF9F5] transition-all duration-300"
-                >
-                  <div className="w-full sm:w-36 h-36 rounded-xl overflow-hidden bg-[#0B1942] shrink-0">
-                    <ResilientImage
-                      src={blog.image}
-                      alt={blog.title}
-                      fallbackLabel={blog.code}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                  <div className="flex flex-col justify-between space-y-3 flex-1 min-w-0">
-                    <div>
-                      <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-amber-800 font-semibold">
-                        {blog.category} · {blog.code}
-                      </div>
-                      <h4 className="font-serif text-base font-bold text-[#0B1942] mt-1 leading-snug">
-                        {blog.title}
-                      </h4>
-                      <p className="text-xs text-slate-600 line-clamp-2 mt-1.5 leading-relaxed">
-                        {blog.description}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => openBlogReader(blog, 1)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <BookOpen className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>Baca Blog (Halaman 1 dari 100)</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+              {goldenDawnItems.slice(0, 3).map((item, idx) =>
+                renderConceptBlogCard(item, idx)
+              )}
             </div>
           </section>
         </div>
       )}
 
       {/* =====================================================================
-          HALAMAN WEB 2: GOLDEN DAWN (GAMBAR, JUDUL, DESKRIPSI)
+          HALAMAN WEB 2: GOLDEN DAWN (KATALOG KARTU KONSEP & KAJIAN)
          ===================================================================== */}
       {activeSubmenu === 'golden-dawn' && (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-10">
-          {/* Header Halaman Golden Dawn */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white p-8 sm:p-10 border border-[#D4AF37]/40 shadow-xl">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8 pt-10 lg:pt-12 space-y-10">
+          <div className="rounded-2xl bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white p-6 lg:p-10 border border-[#D4AF37]/40 shadow-xl">
             <div className="max-w-3xl space-y-4">
               <div className="inline-flex items-center gap-2 text-[#D4AF37] text-[11px] font-mono uppercase tracking-[0.2em]">
                 <ImageIcon className="w-3.5 h-3.5" />
-                <span>Halaman Web 02 · Materi Konsep Blog · Golden Dawn</span>
+                <span>GD-01 · Kajian Konsep Editorial Golden Dawn</span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white leading-tight [text-wrap:balance]">
+              <h1 className="font-serif text-3xl lg:text-4xl font-bold text-white leading-tight [text-wrap:balance]">
                 Golden Dawn: Gambar, Judul, Deskripsi
               </h1>
               <div className="tbi-gold-hairline w-24" />
               <p
-                className={`tbi-reading-prose text-slate-200 text-sm sm:text-base leading-relaxed ${
+                className={`tbi-reading-prose text-slate-200 text-sm lg:text-base leading-relaxed ${
                   allowDropCap ? 'tbi-editorial-dropcap-dark' : ''
                 }`}
                 style={getFormattedTextStyle(textFormat)}
               >
-                Halaman web khusus untuk menelaah setiap entri <strong>Golden Dawn</strong> melalui
-                tiga unsur terpadu: <strong>Gambar</strong> arketipal, <strong>Judul</strong>{' '}
-                konseptual, dan <strong>Deskripsi</strong> filosofis, dilengkapi fitur{' '}
-                <strong>Baca Blog (Halaman PDF 1 dari 100)</strong>.
+                Katalog kajian <strong>Golden Dawn</strong> dalam format blog
+                editorial. Pilih kartu mana saja untuk membaca artikel lengkap
+                beserta seluruh halaman lanjutannya dalam ruang baca yang
+                nyaman.
               </p>
             </div>
           </div>
 
-          {/* Grid Golden Dawn: Gambar, Judul, Deskripsi */}
           {goldenDawnItems.length === 0 ? (
             <div className="rounded-2xl bg-white border border-slate-200/80 p-10 text-center space-y-2 shadow-sm">
               <p className="font-serif text-lg font-bold text-[#0B1942]">
@@ -650,165 +1495,63 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 items-stretch">
-              {goldenDawnItems.map((item, idx) => {
-                const isRead = readBlogIds.includes(item.id);
-                return (
-                  <article
-                    key={item.id}
-                    className="h-full group rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 overflow-hidden flex flex-col justify-between"
-                  >
-                    <div>
-                      {/* 1. GAMBAR */}
-                      <div className="relative aspect-[16/10] bg-[#0B1942] overflow-hidden">
-                        <ResilientImage
-                          src={item.image}
-                          alt={item.title}
-                          fallbackLabel={item.code}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/80 via-transparent to-transparent" />
-                        <div className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#0B1942]/90 border border-[#D4AF37]/40 text-amber-200 text-[10px] font-mono uppercase tracking-[0.18em]">
-                          Gambar 0{idx + 1} · {item.code}
-                        </div>
-                        {isRead && (
-                          <div className="absolute top-3 right-3 px-2.5 py-1 rounded bg-emerald-900/90 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Selesai Dibaca</span>
-                          </div>
-                        )}
-                        <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-[11px] font-mono text-amber-200">
-                          <span className="truncate">{item.category}</span>
-                          <span className="shrink-0">PDF · 1–100 Hal.</span>
-                        </div>
-                      </div>
-
-                      {/* 2. JUDUL & 3. DESKRIPSI */}
-                      <div className="p-6 space-y-3.5">
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                          <span>{item.author}</span>
-                          <span className="text-[#D4AF37]">·</span>
-                          <span>{item.date}</span>
-                        </div>
-
-                        <h2 className="font-serif text-xl font-bold text-[#0B1942] leading-snug [text-wrap:balance]">
-                          {item.title}
-                        </h2>
-                        <div className="tbi-gold-hairline w-14" />
-
-                        {(() => {
-                          const itemPages = getGoldenDawnItemPagesList(item);
-                          const currentGdPage = Math.min(
-                            Math.max(1, gdCardPageMap[item.id] ?? 1),
-                            itemPages.length
-                          );
-                          return (
-                            <div className="space-y-3">
-                              <p
-                                className={`text-sm text-slate-700 leading-relaxed whitespace-pre-line ${
-                                  currentGdPage === 1 && allowDropCap ? 'tbi-editorial-dropcap' : ''
-                                }`}
-                                style={getFormattedTextStyle(textFormat)}
-                              >
-                                {itemPages[currentGdPage - 1] ?? item.description}
-                              </p>
-                              <SanctumPaginationBar
-                                currentPage={currentGdPage}
-                                totalPages={itemPages.length}
-                                onPageChange={(p) =>
-                                  setGdCardPageMap((prev) => ({
-                                    ...prev,
-                                    [item.id]: p,
-                                  }))
-                                }
-                                compact
-                              />
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="px-6 pb-6 pt-3 border-t border-slate-100 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openBlogReader(item, 1)}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <BookOpen className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>Baca Blog (1–100)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleReadBlog(item.id)}
-                        className={`px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                          isRead
-                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                            : 'border-slate-200 bg-[#FBF9F5] hover:bg-amber-50 text-slate-600'
-                        }`}
-                        title="Tandai telah dibaca"
-                        aria-label={`Tandai ${item.title} telah dibaca`}
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+              {goldenDawnItems.map((item, idx) =>
+                renderConceptBlogCard(item, idx)
+              )}
             </div>
           )}
         </div>
       )}
 
       {/* =====================================================================
-          HALAMAN WEB 3: MEDIA VIDEO (VIDEO, JUDUL, DESKRIPSI · 1-100)
+          HALAMAN WEB 3: MEDIA VIDEO (VIDEO, JUDUL, DESKRIPSI · 1-100+)
          ===================================================================== */}
       {activeSubmenu === 'media-video' && (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-10">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8 pt-10 lg:pt-12 space-y-10">
           {/* Header Halaman Media Video */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white p-8 sm:p-10 border border-[#D4AF37]/40 shadow-xl">
+          <div className="rounded-2xl bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white p-6 lg:p-10 border border-[#D4AF37]/40 shadow-xl">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="max-w-3xl space-y-4">
                 <div className="inline-flex items-center gap-2 text-[#D4AF37] text-[11px] font-mono uppercase tracking-[0.2em]">
                   <Video className="w-3.5 h-3.5" />
-                  <span>Halaman Web 03 · Media Video Golden Dawn · 1–100</span>
+                  <span>GD-02 · Registri Media Video Golden Dawn</span>
                 </div>
-                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white leading-tight [text-wrap:balance]">
+                <h1 className="font-serif text-3xl lg:text-4xl font-bold text-white leading-tight [text-wrap:balance]">
                   Media Video: Video, Judul, Deskripsi (1–100)
                 </h1>
                 <div className="tbi-gold-hairline w-24" />
                 <p
-                  className={`tbi-reading-prose text-slate-200 text-sm sm:text-base leading-relaxed ${
+                  className={`tbi-reading-prose text-slate-200 text-sm lg:text-base leading-relaxed ${
                     allowDropCap ? 'tbi-editorial-dropcap-dark' : ''
                   }`}
                   style={getFormattedTextStyle(textFormat)}
                 >
-                  Arsip lengkap <strong>100 Media Video</strong> Golden Dawn. Setiap episode dari{' '}
-                  <strong>1 hingga 100</strong> dilengkapi tayangan <strong>Video</strong>{' '}
-                  konseptual, <strong>Judul</strong> kajian, dan <strong>Deskripsi</strong> materi
-                  terstruktur.
+                  Arsip terkurasi <strong>{totalVideoEpisodes} Media Video</strong>{' '}
+                  Golden Dawn. Setiap episode dilengkapi pemutar interaktif,
+                  catatan kajian multi-halaman, dan pokok bahasan terstruktur.
                 </p>
               </div>
 
-              {/* Indikator Episode Aktif */}
               <div className="p-5 rounded-xl bg-white/[0.06] border border-[#D4AF37]/35 backdrop-blur-sm shrink-0 text-left lg:text-right">
                 <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#D4AF37]">
                   Episode Media Video Aktif ({totalVideoEpisodes} Tersedia)
                 </div>
                 <div className="font-serif text-2xl font-bold text-white mt-1 tabular-nums">
-                  Video {currentVideo.episodeNumber} dari {Math.max(100, currentVideo.totalEpisodes)}
+                  Episode #{currentVideo.episodeNumber}
                 </div>
-                <div className="text-xs font-mono text-slate-300 mt-0.5">{currentVideo.code}</div>
+                <div className="text-xs font-mono text-slate-300 mt-0.5">
+                  {currentVideo.code} · {currentVideo.duration}
+                </div>
               </div>
             </div>
           </div>
 
           {/* Main Video Player + Judul & Deskripsi Panel */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-8 shadow-sm">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 bg-white rounded-2xl border border-slate-200/80 p-5 lg:p-8 shadow-sm">
             {/* Kolom Video Player (7 cols) */}
             <div className="lg:col-span-7 min-w-0 space-y-4">
-              <div className="relative rounded-2xl overflow-hidden bg-[#081231] border border-[#D4AF37]/30 aspect-[4/3] sm:aspect-video shadow-lg group">
+              <div className="relative rounded-2xl overflow-hidden bg-[#081231] border border-[#D4AF37]/30 aspect-video shadow-lg group">
                 <ResilientImage
                   src={currentVideo.videoPoster}
                   alt={currentVideo.title}
@@ -820,50 +1563,51 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                 <div className="absolute inset-0 bg-gradient-to-t from-[#081231] via-[#081231]/35 to-[#081231]/40" />
 
                 {/* Top Overlay Info */}
-                <div className="absolute top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex items-center justify-between gap-2">
-                  <span className="px-2.5 sm:px-3 py-1 rounded-md bg-[#0B1942]/90 border border-[#D4AF37]/40 text-amber-200 text-[10px] sm:text-xs font-mono uppercase tracking-wider min-w-0 truncate">
-                    Video {currentVideo.episodeNumber} / 100 · {currentVideo.category}
+                <div className="absolute top-3 left-3 right-3 lg:top-4 lg:left-4 lg:right-4 flex items-center justify-between gap-2">
+                  <span className="px-2.5 lg:px-3 py-1 rounded-md bg-[#0B1942]/90 border border-[#D4AF37]/40 text-amber-200 text-[10px] lg:text-xs font-mono uppercase tracking-wider min-w-0 truncate">
+                    Episode #{currentVideo.episodeNumber} ·{' '}
+                    {currentVideo.category}
                   </span>
-                  <span className="px-2 sm:px-2.5 py-1 rounded-md bg-[#0B1942]/90 border border-white/15 text-white text-[10px] sm:text-xs font-mono shrink-0">
+                  <span className="px-2.5 py-1 rounded-md bg-[#0B1942]/90 border border-white/15 text-white text-[10px] lg:text-xs font-mono shrink-0">
                     {currentVideo.duration}
                   </span>
                 </div>
 
-                {/* Center Play/Pause Button & Active Visual Presentation */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center px-3 py-10 sm:p-6 text-center">
+                {/* Center Play/Pause Button */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center px-4 py-10 text-center">
                   <button
                     type="button"
                     onClick={togglePlayPauseVideo}
                     aria-label={isPlayingVideo ? 'Jeda Video' : 'Putar Video'}
-                    className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-full bg-[#D4AF37] hover:bg-amber-400 text-[#0B1942] flex items-center justify-center shadow-2xl transition-transform hover:scale-105 cursor-pointer shrink-0"
+                    className="w-14 h-14 lg:w-20 lg:h-20 rounded-full bg-[#D4AF37] hover:bg-amber-400 text-[#0B1942] flex items-center justify-center shadow-2xl transition-transform hover:scale-105 cursor-pointer shrink-0"
                   >
                     {isPlayingVideo ? (
-                      <Pause className="w-6 h-6 sm:w-8 sm:h-8 fill-current" />
+                      <Pause className="w-7 h-7 lg:w-8 lg:h-8 fill-current" />
                     ) : (
-                      <Play className="w-6 h-6 sm:w-8 sm:h-8 fill-current ml-0.5 sm:ml-1" />
+                      <Play className="w-7 h-7 lg:w-8 lg:h-8 fill-current ml-0.5" />
                     )}
                   </button>
-                  <div className="mt-2 sm:mt-4 max-w-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#081231]/85 border border-[#D4AF37]/25 backdrop-blur-md">
-                    <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider sm:tracking-[0.18em] text-[#D4AF37]">
+                  <div className="mt-3 max-w-md px-4 py-2 rounded-xl bg-[#081231]/85 border border-[#D4AF37]/25 backdrop-blur-md">
+                    <p className="text-[10px] lg:text-xs font-mono uppercase tracking-wider text-[#D4AF37]">
                       {isPlayingVideo
-                        ? `Sedang Memutar · Video ${currentVideo.episodeNumber}/100`
+                        ? `Sedang Memutar · Episode #${currentVideo.episodeNumber}`
                         : videoProgress >= 100
-                        ? `Selesai Diputar · Video ${currentVideo.episodeNumber}/100`
-                        : `Siap Diputar · Video ${currentVideo.episodeNumber}/100`}
+                        ? `Selesai Diputar · Episode #${currentVideo.episodeNumber}`
+                        : `Siap Diputar · Episode #${currentVideo.episodeNumber}`}
                     </p>
-                    <p className="text-[11px] sm:text-xs text-slate-200 mt-0.5 line-clamp-1">
+                    <p className="text-xs text-slate-200 mt-0.5 line-clamp-1">
                       {currentVideo.title}
                     </p>
                   </div>
                 </div>
 
                 {/* Bottom Video Scrubber Bar */}
-                <div className="absolute bottom-0 inset-x-0 p-3 sm:p-4 bg-gradient-to-t from-[#081231] to-transparent">
-                  <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="absolute bottom-0 inset-x-0 p-3 lg:p-4 bg-gradient-to-t from-[#081231] to-transparent">
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={togglePlayPauseVideo}
-                      className="text-white hover:text-[#D4AF37] text-[11px] sm:text-xs font-mono uppercase tracking-wider cursor-pointer shrink-0"
+                      className="text-white hover:text-[#D4AF37] text-xs font-mono uppercase tracking-wider cursor-pointer shrink-0"
                     >
                       {isPlayingVideo ? 'Jeda' : 'Putar'}
                     </button>
@@ -876,18 +1620,18 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                       aria-label="Timeline Video"
                       className="flex-1 min-w-0 accent-[#D4AF37] cursor-pointer h-1.5 bg-slate-700 rounded-lg"
                     />
-                    <span className="text-[10px] sm:text-[11px] font-mono text-amber-200 shrink-0 tabular-nums">
+                    <span className="text-[11px] font-mono text-amber-200 shrink-0 tabular-nums">
                       {videoProgress}% · {currentVideo.duration}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Navigasi Cepat Episode Video 1 - 100 */}
+              {/* Navigasi Cepat Episode */}
               <div className="p-4 rounded-xl bg-[#FBF9F5] border border-slate-200/80 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-amber-800 font-semibold">
-                    Navigasi Cepat Media Video (1–100)
+                    Navigasi Cepat Media Video
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {[1, 2, 3, 10, 25, 50, 75, 100].map((epNum) => (
@@ -896,7 +1640,7 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                         type="button"
                         onClick={() => selectVideoEpisode(epNum)}
                         className={`px-2.5 py-1 rounded text-xs font-mono transition-colors cursor-pointer ${
-                          activeVideoEpisode === epNum
+                          effectiveActiveEpisode === epNum
                             ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50 font-bold'
                             : 'bg-white border border-slate-200 text-slate-700 hover:bg-amber-50'
                         }`}
@@ -907,33 +1651,43 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-200/80">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2.5 border-t border-slate-200/80">
                   <button
                     type="button"
                     disabled={prevEpisodeNum === null}
-                    onClick={() => prevEpisodeNum !== null && selectVideoEpisode(prevEpisodeNum)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-[#0B1942] cursor-pointer"
+                    onClick={() =>
+                      prevEpisodeNum !== null &&
+                      selectVideoEpisode(prevEpisodeNum)
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-[#0B1942] cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                    Video Sebelumnya
+                    <span>Video Sebelumnya</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-center gap-2">
                     <label
                       htmlFor="golden-dawn-video-input"
                       className="text-xs font-mono text-slate-600"
                     >
-                      Pilih Video ({visibleVideoEpisodes[0] || 1}–{visibleVideoEpisodes[totalVideoEpisodes - 1] || 100}):
+                      Pilih Video ({visibleVideoEpisodes[0] || 1}–
+                      {visibleVideoEpisodes[totalVideoEpisodes - 1] || 100}):
                     </label>
                     <input
                       id="golden-dawn-video-input"
                       type="number"
                       min={1}
-                      max={Math.max(100, visibleVideoEpisodes[totalVideoEpisodes - 1] || 100)}
+                      max={Math.max(
+                        100,
+                        visibleVideoEpisodes[totalVideoEpisodes - 1] || 100
+                      )}
                       value={effectiveActiveEpisode}
                       onChange={(e) => {
                         const val = parseInt(e.target.value, 10);
-                        if (!Number.isNaN(val) && visibleVideoEpisodes.includes(val)) {
+                        if (
+                          !Number.isNaN(val) &&
+                          visibleVideoEpisodes.includes(val)
+                        ) {
                           selectVideoEpisode(val);
                         }
                       }}
@@ -944,10 +1698,15 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                   <button
                     type="button"
                     disabled={nextEpisodeNum === null}
-                    onClick={() => nextEpisodeNum !== null && selectVideoEpisode(nextEpisodeNum)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B1942] hover:bg-[#141888] disabled:opacity-40 text-xs font-semibold text-amber-200 border border-[#D4AF37]/40 cursor-pointer"
+                    onClick={() =>
+                      nextEpisodeNum !== null &&
+                      selectVideoEpisode(nextEpisodeNum)
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B1942] hover:bg-[#141888] disabled:opacity-40 text-xs font-semibold text-amber-200 border border-[#D4AF37]/40 cursor-pointer"
                   >
-                    Video Selanjutnya ({nextEpisodeNum ?? effectiveActiveEpisode})
+                    <span>
+                      Video Selanjutnya ({nextEpisodeNum ?? effectiveActiveEpisode})
+                    </span>
                     <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
                   </button>
                 </div>
@@ -955,16 +1714,17 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
             </div>
 
             {/* Kolom Judul & Deskripsi Video (5 cols) */}
-            <div className="lg:col-span-5 min-w-0 flex flex-col justify-between space-y-6 bg-[#FBF9F5] p-5 sm:p-6 rounded-2xl border border-slate-200/80">
+            <div className="lg:col-span-5 min-w-0 flex flex-col justify-between space-y-6 bg-[#FBF9F5] p-5 lg:p-6 rounded-2xl border border-slate-200/80">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-amber-200 text-xs font-mono font-semibold">
-                    Media Video {currentVideo.episodeNumber} dari 100
+                    Episode #{currentVideo.episodeNumber}
                   </span>
-                  <span className="text-xs font-mono text-slate-500">{currentVideo.code}</span>
+                  <span className="text-xs font-mono text-slate-500">
+                    {currentVideo.code} · {currentVideo.duration}
+                  </span>
                 </div>
 
-                {/* JUDUL VIDEO */}
                 <div className="space-y-2">
                   <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800 font-semibold">
                     Kajian Video Terpilih
@@ -975,7 +1735,6 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                   <div className="tbi-gold-hairline w-14" />
                 </div>
 
-                {/* DESKRIPSI VIDEO */}
                 <div className="pt-1">
                   {(() => {
                     const vidPages = getGoldenDawnVideoPagesList(currentVideo);
@@ -987,7 +1746,9 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                       <div className="space-y-3">
                         <p
                           className={`text-sm text-slate-700 leading-relaxed whitespace-pre-line ${
-                            safeVidPage === 1 && allowDropCap ? 'tbi-editorial-dropcap' : ''
+                            safeVidPage === 1 && allowDropCap
+                              ? 'tbi-editorial-dropcap'
+                              : ''
                           }`}
                           style={getFormattedTextStyle(textFormat)}
                         >
@@ -1004,7 +1765,6 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                   })()}
                 </div>
 
-                {/* Intisari Konsep Video */}
                 <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
                   <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#0B1942] font-semibold">
                     Pokok Bahasan Episode {currentVideo.episodeNumber}
@@ -1025,21 +1785,21 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="pt-4 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     const matchedBlog =
-                      goldenDawnItems[(currentVideo.episodeNumber - 1) % Math.max(1, goldenDawnItems.length)] ||
-                      GOLDEN_DAWN_ITEMS[0];
-                    openBlogReader(matchedBlog, Math.min(100, currentVideo.episodeNumber));
+                      goldenDawnItems[
+                        (currentVideo.episodeNumber - 1) %
+                          Math.max(1, goldenDawnItems.length)
+                      ] || GOLDEN_DAWN_ITEMS[0];
+                    openConceptReader(matchedBlog, 1);
                   }}
                   className="flex-1 py-2.5 px-4 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4 shrink-0 text-[#D4AF37]" />
-                  <span>
-                    Buka Transkrip Konsep Blog (Halaman {currentVideo.episodeNumber} dari 100)
-                  </span>
+                  <span>Baca Kajian Konsep Terkait</span>
                 </button>
                 <button
                   type="button"
@@ -1061,22 +1821,26 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
             </div>
           </div>
 
-          {/* Katalog Daftar Media Video 1–100+ (Per Kelompok 10 Episode) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D4AF37]/25 pb-4">
+          {/* Katalog Daftar Media Video Simetris (Mobile 1-col / PC 3-col) */}
+          <div className="space-y-6">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 lg:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800 font-semibold">
-                  Indeks Kurikulum Visual · {totalVideoEpisodes} Episode Aktif · {watchedVideoEpisodes.length}/{totalVideoEpisodes} Selesai Ditonton
+                  Indeks Kurikulum Visual · {totalVideoEpisodes} Episode Aktif ·{' '}
+                  {watchedVideoEpisodes.length}/{totalVideoEpisodes} Selesai
+                  Ditonton
                 </div>
                 <h3 className="font-serif text-2xl font-bold text-[#0B1942] mt-1">
-                  Katalog Lengkap Media Video (1–100+)
+                  Katalog Episode Media Video
                 </h3>
               </div>
 
-              {/* Range Tabs */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {Array.from({ length: totalVideoPages }, (_, idx) => {
-                  const slice = visibleVideoEpisodes.slice(idx * 10, (idx + 1) * 10);
+                  const slice = visibleVideoEpisodes.slice(
+                    idx * 10,
+                    (idx + 1) * 10
+                  );
                   const start = slice[0] ?? idx * 10 + 1;
                   const end = slice[slice.length - 1] ?? (idx + 1) * 10;
                   const isActiveRange = safeVideoRangePage === idx;
@@ -1099,60 +1863,99 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
             </div>
 
             {currentPageEpisodes.length === 0 ? (
-              <p className="text-sm text-slate-600 py-6 text-center">
-                Belum ada episode Media Video yang aktif. Tambahkan episode melalui Dasbor Pendiri.
-              </p>
+              <div className="rounded-2xl bg-white border border-slate-200/80 p-10 text-center">
+                <p className="text-sm text-slate-600">
+                  Belum ada episode Media Video yang aktif. Tambahkan episode
+                  melalui Dasbor Pendiri.
+                </p>
+              </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
                 {currentPageEpisodes.map((epNumber) => {
-                  const videoItem = getResolvedGoldenDawnVideoItem(epNumber, videoRegistry);
+                  const videoItem = getResolvedGoldenDawnVideoItem(
+                    epNumber,
+                    videoRegistry
+                  );
                   const isSelected = effectiveActiveEpisode === epNumber;
                   const isWatched = watchedVideoEpisodes.includes(epNumber);
                   return (
-                    <button
+                    <article
                       key={epNumber}
-                      type="button"
-                      onClick={() => selectVideoEpisode(epNumber)}
-                      className={`h-full w-full group text-left p-4 rounded-2xl border transition-all duration-300 cursor-pointer flex items-start gap-4 ${
+                      className={`relative h-full bg-white rounded-2xl border shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group ${
                         isSelected
-                          ? 'border-[#D4AF37] bg-amber-50/40 shadow-md'
-                          : 'border-slate-200/80 bg-[#FBF9F5] hover:border-[#D4AF37]/60 hover:bg-white hover:shadow-md'
+                          ? 'border-[#0B1942] ring-2 ring-[#D4AF37]/40'
+                          : 'border-slate-200/80'
                       }`}
                     >
-                      <div className="relative w-28 h-20 rounded-xl overflow-hidden bg-[#0B1942] shrink-0">
+                      {/* Thumbnail Cover (aspect-[16/10], rounded-t-2xl) */}
+                      <div className="relative aspect-[16/10] bg-[#081231] overflow-hidden rounded-t-2xl border-b border-slate-100">
                         <ResilientImage
                           src={videoItem.thumbnail}
                           alt={videoItem.title}
                           fallbackLabel={`#${epNumber}`}
                           className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
                         />
-                        <div className="absolute inset-0 flex items-center justify-center bg-[#081231]/35">
-                          <Play className="w-5 h-5 text-[#D4AF37] fill-current" />
-                        </div>
-                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#0B1942]/90 text-[10px] font-mono text-amber-200">
-                          #{epNumber}
-                        </span>
-                      </div>
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-amber-800 gap-2">
-                          <span>Video {epNumber} dari {Math.max(100, videoItem.totalEpisodes)}</span>
-                          <span className="flex items-center gap-1.5 shrink-0">
-                            {isWatched && (
-                              <span className="text-emerald-700 font-bold">
-                                ✓ Ditonton
-                              </span>
-                            )}
-                            <span>{videoItem.duration}</span>
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#081231]/65 via-transparent to-[#081231]/25 flex items-center justify-center">
+                          <span className="w-11 h-11 rounded-full bg-[#D4AF37]/95 text-[#0B1942] flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                            <Play className="w-5 h-5 fill-current ml-0.5" />
                           </span>
                         </div>
-                        <h4 className="font-serif text-sm font-bold text-[#0B1942] line-clamp-1">
-                          {videoItem.title}
-                        </h4>
-                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                          {videoItem.description}
-                        </p>
+                        {isWatched && (
+                          <div className="absolute top-3 right-3 px-2.5 py-1 rounded bg-emerald-900/90 border border-emerald-400/40 text-emerald-200 text-[10px] font-mono flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Ditonton</span>
+                          </div>
+                        )}
                       </div>
-                    </button>
+
+                      {/* Card Content */}
+                      <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+                        <div className="space-y-3">
+                          {/* Aligned Episode Number & Duration Badges */}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-mono font-bold uppercase tracking-widest">
+                              Episode #{epNumber}
+                            </span>
+                            <span className="inline-block px-2.5 py-1 rounded bg-[#FBF9F5] border border-slate-200 text-[#0B1942] text-[11px] font-mono font-semibold tabular-nums">
+                              {videoItem.duration}
+                            </span>
+                          </div>
+
+                          <div className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 line-clamp-1">
+                            {videoItem.category}
+                          </div>
+
+                          <h4 className="font-serif font-bold text-lg text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                selectVideoEpisode(epNumber);
+                                scrollToTop();
+                              }}
+                              className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                            >
+                              {videoItem.title}
+                            </button>
+                          </h4>
+
+                          <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                            {videoItem.description}
+                          </p>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+                          <span className="text-[11px] font-mono text-slate-500 truncate">
+                            {videoItem.code}
+                          </span>
+                          <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+                            <span>
+                              {isSelected ? 'Sedang Aktif' : 'Putar Episode'}
+                            </span>
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                          </span>
+                        </div>
+                      </div>
+                    </article>
                   );
                 })}
               </div>
@@ -1165,33 +1968,33 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
           HALAMAN WEB 4: ENERGI EMAS (2 PERSIMPANGAN, KEMULIAAN INDEPENDEN, MATRIKS PERTEMPURAN)
          ===================================================================== */}
       {activeSubmenu === 'energi-emas' && (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-10">
+        <div className="max-w-6xl mx-auto px-4 lg:px-8 pt-10 lg:pt-12 space-y-10">
           {/* Header Halaman Energi Emas */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white p-8 sm:p-10 border border-[#D4AF37]/40 shadow-xl space-y-6">
+          <div className="rounded-2xl bg-gradient-to-br from-[#0B1942] via-[#102052] to-[#081231] text-white p-6 lg:p-10 border border-[#D4AF37]/40 shadow-xl space-y-6">
             <div className="max-w-3xl space-y-4">
               <div className="inline-flex items-center gap-2 text-[#D4AF37] text-[11px] font-mono uppercase tracking-[0.2em]">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Halaman Web 04 · Energi Emas Golden Dawn</span>
+                <span>GD-03 · Energi Emas Golden Dawn</span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white leading-tight [text-wrap:balance]">
-                Energi Emas: 2 Persimpangan, Kemuliaan Independen, Matriks Pertempuran
+              <h1 className="font-serif text-3xl lg:text-4xl font-bold text-white leading-tight [text-wrap:balance]">
+                Energi Emas: 2 Persimpangan, Kemuliaan Independen, Matriks
+                Pertempuran
               </h1>
               <div className="tbi-gold-hairline w-24" />
               <p
-                className={`tbi-reading-prose text-slate-200 text-sm sm:text-base leading-relaxed ${
+                className={`tbi-reading-prose text-slate-200 text-sm lg:text-base leading-relaxed ${
                   allowDropCap ? 'tbi-editorial-dropcap-dark' : ''
                 }`}
                 style={getFormattedTextStyle(textFormat)}
               >
-                Halaman web khusus yang membedah tiga pilar <strong>Energi Emas</strong> di dalam
-                Sanctum <em>The Brothers Influence</em>: ketegasan mengambil arah di{' '}
-                <strong>2 Persimpangan</strong>, kedaulatan batin dalam{' '}
-                <strong>Kemuliaan Independen</strong>, serta ketangguhan eksekusi di dalam{' '}
-                <strong>Matriks Pertempuran</strong>.
+                Tiga pilar strategis <strong>Energi Emas</strong> di dalam
+                Sanctum <em>The Brothers Influence</em>. Klik setiap kartu pilar
+                untuk mendalami prinsip inti sekaligus membaca esai kajiannya
+                secara utuh.
               </p>
             </div>
 
-            {/* Filter Pilar Energi Emas Dinamis */}
+            {/* Filter Pilar Energi Emas */}
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <button
                 type="button"
@@ -1228,348 +2031,27 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
             </div>
           </div>
 
-          {/* Daftar Pilar Energi Emas */}
-          <div className="space-y-8">
-            {filteredEnergiPillars.length === 0 && (
-              <div className="rounded-2xl bg-white border border-slate-200/80 p-10 text-center space-y-2 shadow-sm">
-                <p className="font-serif text-lg font-bold text-[#0B1942]">
-                  Belum ada pilar Energi Emas
-                </p>
-                <p className="text-sm text-slate-600">
-                  Pendiri dapat menambahkan pilar Energi Emas melalui Dasbor Pendiri.
-                </p>
-              </div>
-            )}
-            {filteredEnergiPillars.map((pillar) => (
-              <section
-                key={pillar.id}
-                className="group rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 overflow-hidden grid grid-cols-1 lg:grid-cols-12"
-              >
-                <div className="lg:col-span-5 relative min-h-[260px] bg-[#0B1942] overflow-hidden">
-                  <ResilientImage
-                    src={pillar.image}
-                    alt={pillar.title}
-                    fallbackLabel={pillar.code}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/85 via-[#0B1942]/20 to-transparent" />
-                  <div className="absolute top-4 left-4 px-3 py-1 rounded bg-[#0B1942]/90 border border-[#D4AF37]/40 text-amber-200 text-xs font-mono uppercase tracking-[0.18em]">
-                    {pillar.orderLabel} · {pillar.code}
-                  </div>
-                  <div className="absolute bottom-4 left-4 right-4 text-white">
-                    <div className="text-[11px] font-mono text-[#D4AF37] uppercase tracking-[0.2em]">
-                      Energi Emas · Golden Dawn
-                    </div>
-                    <h2 className="font-serif text-2xl font-bold mt-0.5">{pillar.title}</h2>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6">
-                  <div className="space-y-4">
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-800 font-semibold">
-                        {pillar.orderLabel}
-                      </div>
-                      <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1942] leading-snug">
-                        {pillar.title}
-                      </h3>
-                      <p className="text-sm font-medium text-[#141888]">{pillar.subtitle}</p>
-                      <div className="tbi-gold-hairline w-16 pt-1" />
-                    </div>
-
-                    {(() => {
-                      const eePages = getEnergiEmasPagesList(pillar);
-                      const safeEePage = Math.min(
-                        Math.max(1, eeCardPageMap[pillar.id] ?? 1),
-                        eePages.length
-                      );
-                      return (
-                        <div className="space-y-3">
-                          <p
-                            className={`tbi-reading-prose text-sm sm:text-base text-slate-700 leading-relaxed whitespace-pre-line ${
-                              safeEePage === 1 && allowDropCap ? 'tbi-editorial-dropcap' : ''
-                            }`}
-                            style={getFormattedTextStyle(textFormat)}
-                          >
-                            {eePages[safeEePage - 1] ?? pillar.description}
-                          </p>
-                          <SanctumPaginationBar
-                            currentPage={safeEePage}
-                            totalPages={eePages.length}
-                            onPageChange={(p) =>
-                              setEeCardPageMap((prev) => ({
-                                ...prev,
-                                [pillar.id]: p,
-                              }))
-                            }
-                            compact
-                          />
-                        </div>
-                      );
-                    })()}
-
-                    <div className="p-4 sm:p-5 rounded-xl bg-[#FBF9F5] border border-slate-200/80 space-y-2.5">
-                      <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#0B1942] font-semibold flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>Prinsip Inti {pillar.title}</span>
-                      </div>
-                      <ul className="space-y-2">
-                        {pillar.corePrinciples.map((principle, i) => (
-                          <li
-                            key={i}
-                            className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed"
-                          >
-                            <span className="w-5 h-5 rounded-full bg-[#0B1942] text-[#D4AF37] font-mono text-[11px] flex items-center justify-center shrink-0 mt-0.5 font-bold">
-                              {i + 1}
-                            </span>
-                            <span>{principle}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs font-mono text-slate-500">
-                      Materi Konsep Blog · Halaman PDF 1 dari 100
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openBlogReader(pillar.blogItem, 1)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
-                    >
-                      <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-                      <span>Baca Konsep Blog {pillar.title} (1–100)</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* =====================================================================
-          MODAL PEMBACA PDF MATERI KONSEP BLOG GOLDEN DAWN (HALAMAN 1 DARI 100)
-         ===================================================================== */}
-      {selectedBlogModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#081231]/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Baca Blog ${selectedBlogModal.title}`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setSelectedBlogModal(null);
-            }
-          }}
-        >
-          <div className="bg-[#FBF9F5] border border-[#D4AF37]/40 rounded-t-3xl sm:rounded-2xl max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-hidden shadow-2xl sm:my-8">
-            {/* Modal Header */}
-            <div className="bg-[#0B1942] text-white px-4 sm:px-6 py-4 flex items-center justify-between gap-3 border-b border-[#D4AF37]/30">
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <FileText className="w-5 h-5 text-[#D4AF37] shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-200 truncate">
-                    Baca Blog · Golden Dawn · Hal. {blogPdfPage} dari{' '}
-                    {selectedBlogModal.pdfTotalPages}
-                  </div>
-                  <h3 className="font-serif text-base sm:text-lg font-bold text-white truncate">
-                    {selectedBlogModal.title}
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedBlogModal(null)}
-                aria-label="Tutup Pembaca Blog"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+          {/* Katalog Kartu Pilar Energi Emas (Mobile 1-col / PC 3-col) */}
+          {filteredEnergiPillars.length === 0 ? (
+            <div className="rounded-2xl bg-white border border-slate-200/80 p-10 text-center space-y-2 shadow-sm">
+              <p className="font-serif text-lg font-bold text-[#0B1942]">
+                Belum ada pilar Energi Emas
+              </p>
+              <p className="text-sm text-slate-600">
+                Pendiri dapat menambahkan pilar Energi Emas melalui Dasbor
+                Pendiri.
+              </p>
             </div>
-
-            {/* Modal Body */}
-            {(() => {
-              const pdfData = getGoldenDawnBlogPdfPageContent(selectedBlogModal, blogPdfPage);
-              const isBlogRead = readBlogIds.includes(selectedBlogModal.id);
-              const progressPct = Math.min(
-                100,
-                Math.round((pdfData.currentPage / Math.max(1, pdfData.totalPages)) * 100)
-              );
-              return (
-                <div className="p-4 sm:p-8 space-y-5 sm:space-y-6 max-h-[82vh] overflow-y-auto">
-                  {/* Image + Meta */}
-                  <div className="flex flex-col sm:flex-row gap-4 sm:gap-5 items-start bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-                    <ResilientImage
-                      src={selectedBlogModal.image}
-                      alt={selectedBlogModal.title}
-                      fallbackLabel={selectedBlogModal.code}
-                      className="w-full sm:w-40 h-28 object-cover rounded-xl shrink-0"
-                    />
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-amber-800 font-semibold">
-                        {selectedBlogModal.category} · {selectedBlogModal.code}
-                      </div>
-                      <h4 className="font-serif text-lg font-bold text-[#0B1942]">
-                        {selectedBlogModal.title}
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {selectedBlogModal.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Quick Jump Bar + Direct Numeric Page Input (Halaman 1 dari 100) */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white px-3.5 sm:px-4 py-3 rounded-xl border border-slate-200/80 shadow-sm">
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                      {Array.from(
-                        new Set(
-                          [1, 2, 3, 10, 25, 50, 75, pdfData.totalPages].filter(
-                            (p) => p <= pdfData.totalPages
-                          )
-                        )
-                      ).map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setBlogPdfPage(p)}
-                          className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-mono whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                            pdfData.currentPage === p
-                              ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50 font-bold'
-                              : 'bg-[#FBF9F5] border border-slate-200 text-slate-700 hover:bg-amber-50'
-                          }`}
-                        >
-                          Hal. {p}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <label
-                        htmlFor="goldenDawnModalPageInput"
-                        className="text-xs font-mono font-semibold text-[#0B1942]"
-                      >
-                        Halaman PDF:
-                      </label>
-                      <input
-                        id="goldenDawnModalPageInput"
-                        type="number"
-                        min={1}
-                        max={pdfData.totalPages}
-                        value={pdfData.currentPage}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          if (!Number.isNaN(val)) {
-                            setBlogPdfPage(
-                              Math.min(Math.max(1, val), pdfData.totalPages)
-                            );
-                          }
-                        }}
-                        className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold text-[#0B1942] text-center bg-white"
-                      />
-                      <span className="text-xs font-mono text-slate-500 tabular-nums">
-                        / {pdfData.totalPages}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Active PDF Page Content */}
-                  <div className="p-5 sm:p-8 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D4AF37]/25 pb-3.5">
-                      <span className="text-xs font-mono uppercase tracking-[0.18em] text-[#0B1942] font-bold">
-                        {pdfData.heading}
-                      </span>
-                      <span className="px-2.5 py-1 rounded bg-[#0B1942] text-amber-200 border border-[#D4AF37]/40 text-xs font-mono font-semibold tabular-nums">
-                        Halaman {pdfData.currentPage} dari {pdfData.totalPages}
-                      </span>
-                    </div>
-                    <p
-                      className={`tbi-reading-prose mx-auto text-slate-800 font-serif ${
-                        pdfData.currentPage === 1 && allowDropCap ? 'tbi-editorial-dropcap' : ''
-                      }`}
-                      style={getFormattedTextStyle(textFormat)}
-                    >
-                      {pdfData.body}
-                    </p>
-                    <div className="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-500">
-                      {pdfData.footnote}
-                    </div>
-                  </div>
-
-                  {/* Progress Bar + Prev / Next Controls + Mark Read */}
-                  <div className="space-y-4 pt-1">
-                    <div
-                      role="progressbar"
-                      aria-valuenow={pdfData.currentPage}
-                      aria-valuemin={1}
-                      aria-valuemax={pdfData.totalPages}
-                      aria-label={`Kemajuan membaca halaman ${pdfData.currentPage} dari ${pdfData.totalPages}`}
-                      className="h-1 w-full bg-slate-200/80 rounded-full overflow-hidden"
-                    >
-                      <div
-                        className="h-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={pdfData.currentPage <= 1}
-                          onClick={() => setBlogPdfPage((p) => Math.max(1, p - 1))}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-[#0B1942] cursor-pointer"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                          Halaman Sebelumnya
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={pdfData.currentPage >= pdfData.totalPages}
-                          onClick={() =>
-                            setBlogPdfPage((p) => Math.min(pdfData.totalPages, p + 1))
-                          }
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] disabled:opacity-40 text-xs font-semibold text-amber-200 border border-[#D4AF37]/40 cursor-pointer"
-                        >
-                          Halaman Selanjutnya ({Math.min(pdfData.totalPages, pdfData.currentPage + 1)}/
-                          {pdfData.totalPages})
-                          <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleReadBlog(selectedBlogModal.id)}
-                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                            isBlogRead
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-[#D4AF37] hover:bg-amber-400 text-[#0B1942] font-bold'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>
-                            {isBlogRead ? 'Telah Selesai Dibaca' : 'Tandai Selesai Dibaca'}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBlogModal(null)}
-                          className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-                        >
-                          Tutup
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch">
+              {filteredEnergiPillars.map((pillar, idx) =>
+                renderEnergiEmasCard(pillar, idx)
+              )}
+            </div>
+          )}
         </div>
       )}
+
       <BetaReadingJourneyBar
         currentView="golden-dawn"
         currentStepIndex={4}
@@ -1579,7 +2061,10 @@ export const GoldenDawnView: React.FC<GoldenDawnViewProps> = ({
         relatedItems={GOLDEN_DAWN_SUBMENU.map((item) => ({
           label: item.label,
           active: activeSubmenu === item.id,
-          onClick: () => onSelectSubmenu(item.id),
+          onClick: () => {
+            onSelectSubmenu(item.id);
+            scrollToTop();
+          },
         }))}
         prevTarget={{
           label: 'Kembali: Kapsul Waktu',

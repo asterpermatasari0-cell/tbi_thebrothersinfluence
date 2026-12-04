@@ -41,11 +41,17 @@ import {
   getKapsulPdfPageContent,
   getGaleriSeniBlogPdfPageContent,
   getSephirotBlogPdfPageContent,
+  getKapsulFeatureArticlePages,
+  getKapsulFeatureReaderState,
+  getGaleriArtworkReaderState,
+  getSephirotBlogReaderState,
   GOLDEN_DAWN_SUBMENU,
   GOLDEN_DAWN_ITEMS,
   GOLDEN_DAWN_ENERGI_EMAS,
   getGoldenDawnVideoItem,
   getGoldenDawnBlogPdfPageContent,
+  getGoldenDawnItemReaderState,
+  getEnergiEmasPillarReaderState,
   DONATUR_ABADI_SUBMENU,
   ETERNAL_ENDOWMENT_DONORS,
   MANUSCRIPT_DONORS,
@@ -53,6 +59,8 @@ import {
   filterEndowmentDonors,
   filterManuscriptDonors,
   getDonaturManuscriptPdfPageContent,
+  getEndowmentDonorReaderState,
+  getManuscriptDonorReaderState,
   DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY,
   upsertLibraryBook,
   deleteLibraryBookById,
@@ -94,7 +102,11 @@ import {
   normalizePagesList,
   getSectionPagesList,
   getCodexVolumePagesList,
+  getCodexVolumeReaderPages,
+  getCodexVolumeReaderState,
   getCodexBlogPagesList,
+  getCodexBlogExcerpt,
+  getCodexBlogReaderState,
   getKapsulFeaturePagesList,
   getGaleriPagesList,
   getSephirotPagesList,
@@ -1280,3 +1292,215 @@ test('Editorial Beranda article helpers load blog, nextPages, pages, and legacy 
     'Artikel satu halaman tanpa lanjutan.',
   ]);
 });
+
+test('Orbit Codex editorial reader helpers support Volume chapters, multi-page pages[], and legacy CodexBlogEntry content', () => {
+  // 1. Default CodexVolume without explicit .pages preserves legacy chapters cleanly
+  const legacyVolume = { ...DEFAULT_CODEX_VOLUMES[0], pages: undefined };
+  const volState1 = getCodexVolumeReaderState(legacyVolume, 1);
+  assert.equal(volState1.totalPages, 3);
+  assert.equal(volState1.currentPage, 1);
+  assert.equal(volState1.activeChapter.title, legacyVolume.chapters[0].title);
+  assert.equal(volState1.progressPercent, 33);
+
+  // Clamping out-of-range page request
+  const volClamped = getCodexVolumeReaderState(legacyVolume, 99);
+  assert.equal(volClamped.currentPage, 3);
+  assert.equal(volClamped.progressPercent, 100);
+
+  // 2. CodexVolume with extra explicit .pages[] from + Tambah Halaman Selanjutnya
+  const expandedVolume = {
+    ...DEFAULT_CODEX_VOLUMES[1],
+    pages: [
+      'Paragraf 1 halaman satu.\n\nParagraf 2 halaman satu.',
+      'Paragraf halaman dua.',
+      'Paragraf halaman tiga.',
+      'Halaman tambahan keempat dari Dasbor Pendiri.',
+    ],
+  };
+  const volPages = getCodexVolumeReaderPages(expandedVolume);
+  assert.equal(volPages.length, 4);
+  assert.equal(volPages[0].title, DEFAULT_CODEX_VOLUMES[1].chapters[0].title);
+  assert.equal(volPages[0].paragraphs.length, 2);
+  assert.equal(volPages[3].number, 'Halaman 04');
+  assert.deepEqual(volPages[3].paragraphs, ['Halaman tambahan keempat dari Dasbor Pendiri.']);
+
+  // 3. CodexBlogEntry with legacy content (no .pages) + parent orbitDomain lookup
+  const legacyBlog = { ...DEFAULT_CODEX_BLOGS[0], pages: undefined };
+  const blogStateLegacy = getCodexBlogReaderState(legacyBlog, DEFAULT_CODEX_VOLUMES, 1);
+  assert.equal(blogStateLegacy.totalPages, 1);
+  assert.equal(blogStateLegacy.orbitDomain, DEFAULT_CODEX_VOLUMES[0].orbitDomain);
+  assert.equal(blogStateLegacy.parentVolumeId, 'codex-01');
+  assert.ok(getCodexBlogExcerpt(legacyBlog).length > 10);
+
+  // 4. Multi-page CodexBlogEntry with clamping
+  const multiBlog = {
+    ...DEFAULT_CODEX_BLOGS[1],
+    pages: ['Pembuka Codex.\n\nParagraf kedua.', 'Halaman lanjutan kedua.'],
+  };
+  assert.equal(getCodexBlogExcerpt(multiBlog), 'Pembuka Codex.');
+  const multiBlogP2 = getCodexBlogReaderState(multiBlog, DEFAULT_CODEX_VOLUMES, 5);
+  assert.equal(multiBlogP2.totalPages, 2);
+  assert.equal(multiBlogP2.currentPage, 2);
+  assert.deepEqual(multiBlogP2.paragraphs, ['Halaman lanjutan kedua.']);
+});
+
+test('Kapsul Waktu, Galeri Seni & Sephirot editorial reader helpers resolve pages[], legacy pdfOpeningPages[], excerpts, and clamping cleanly', () => {
+  // 1. KapsulWaktuFeatureDoc with legacy pdfOpeningPages (no pages[])
+  const legacyKw = { ...KAPSUL_WAKTU_FEATURES[0], pages: undefined };
+  assert.equal(getKapsulFeatureArticlePages(legacyKw).length, 3);
+  const kwStateP1 = getKapsulFeatureReaderState(legacyKw, 1);
+  assert.equal(kwStateP1.currentPage, 1);
+  assert.equal(kwStateP1.totalPages, 3);
+  assert.equal(kwStateP1.hasDistinctLead, true);
+  assert.ok(kwStateP1.excerpt.includes('Kapsul Waktu'));
+
+  // Out-of-bounds page clamping + explicit pages[] priority over pdfOpeningPages
+  const modernKw = {
+    ...KAPSUL_WAKTU_FEATURES[1],
+    description: 'Paragraf utama dokumen.',
+    pages: ['Paragraf utama dokumen.', 'Halaman kedua.\n\nParagraf kedua halaman dua.'],
+  };
+  const kwModernP1 = getKapsulFeatureReaderState(modernKw, 1);
+  assert.equal(kwModernP1.hasDistinctLead, false);
+  const kwModernClamped = getKapsulFeatureReaderState(modernKw, 99);
+  assert.equal(kwModernClamped.currentPage, 2);
+  assert.equal(kwModernClamped.totalPages, 2);
+  assert.deepEqual(kwModernClamped.paragraphs, [
+    'Halaman kedua.',
+    'Paragraf kedua halaman dua.',
+  ]);
+
+  // 2. GaleriSeniArtwork reader state (default embeds description in pages[0] -> hasDistinctLead false)
+  const defaultGaleriState = getGaleriArtworkReaderState(GALERI_SENI_ARTWORKS[0], 1);
+  assert.equal(defaultGaleriState.totalPages, 3);
+  assert.equal(defaultGaleriState.hasDistinctLead, false);
+  assert.ok(defaultGaleriState.excerpt.length > 20);
+
+  // Galeri with custom separate pages
+  const customGaleri = {
+    ...GALERI_SENI_ARTWORKS[1],
+    description: 'Catatan kurator singkat.',
+    pages: ['Uraian halaman pertama berbeda.', 'Uraian halaman kedua.'],
+  };
+  const customGaleriP2 = getGaleriArtworkReaderState(customGaleri, 2);
+  assert.equal(customGaleriP2.hasDistinctLead, true);
+  assert.equal(customGaleriP2.currentPage, 2);
+  assert.deepEqual(customGaleriP2.paragraphs, ['Uraian halaman kedua.']);
+
+  // 3. SephirotBlogEntry reader state & clamping
+  const sepState = getSephirotBlogReaderState(DEFAULT_SEPHIROT_BLOGS[0], 2);
+  assert.equal(sepState.totalPages, 3);
+  assert.equal(sepState.currentPage, 2);
+  assert.ok(sepState.activeContent.includes('Kether'));
+  assert.equal(getSephirotBlogReaderState(DEFAULT_SEPHIROT_BLOGS[0], 0).currentPage, 1);
+  assert.equal(getSephirotBlogReaderState(DEFAULT_SEPHIROT_BLOGS[0], 999).currentPage, 3);
+});
+
+test('Golden Dawn & Energi Emas editorial reader helpers resolve multi-page essays, distinct leads, clamping, and related blog items', () => {
+  // 1. Default GoldenDawnConceptBlogItem
+  const gdItem = GOLDEN_DAWN_ITEMS[0];
+  const gdP1 = getGoldenDawnItemReaderState(gdItem, 1);
+  assert.equal(gdP1.totalPages, 3);
+  assert.equal(gdP1.currentPage, 1);
+  assert.equal(gdP1.hasDistinctLead, true);
+  assert.ok(gdP1.excerpt.includes('Golden Dawn'));
+
+  const gdClamped = getGoldenDawnItemReaderState(gdItem, 50);
+  assert.equal(gdClamped.currentPage, 3);
+  assert.equal(gdClamped.totalPages, 3);
+
+  // Item whose pages[0] repeats description -> hasDistinctLead false + multi-paragraph split
+  const gdSameLead = {
+    ...gdItem,
+    description: 'Pembuka kajian Golden Dawn.',
+    pages: ['Pembuka kajian Golden Dawn.', 'Halaman kedua.\n\nParagraf lanjutan.'],
+  };
+  assert.equal(getGoldenDawnItemReaderState(gdSameLead, 1).hasDistinctLead, false);
+  assert.deepEqual(getGoldenDawnItemReaderState(gdSameLead, 2).paragraphs, [
+    'Halaman kedua.',
+    'Paragraf lanjutan.',
+  ]);
+
+  // 2. Energi Emas Pillar with pillar pages + multi-page related essay
+  const pillar = GOLDEN_DAWN_ENERGI_EMAS[0];
+  const eeP1 = getEnergiEmasPillarReaderState(pillar, 1);
+  assert.equal(eeP1.totalPages, 3);
+  assert.equal(eeP1.currentPage, 1);
+  assert.equal(eeP1.hasDistinctEssayLead, true);
+  assert.equal(eeP1.hasDistinctPillarLead, false);
+  assert.ok(eeP1.pillarParagraphs.length >= 1);
+  assert.ok(eeP1.excerpt.includes('2 Persimpangan'));
+
+  // Multi-page pillar description + multi-page essay clamping
+  const multiPillar = {
+    ...pillar,
+    description: 'Ringkasan pembuka pilar.',
+    pages: ['Uraian pilar halaman 1.\n\nParagraf kedua.', 'Uraian pilar halaman 2.'],
+    blogItem: {
+      ...pillar.blogItem,
+      description: 'Esai pembuka pilar.',
+      pages: ['Esai pembuka pilar.', 'Esai lanjutan halaman 2.'],
+    },
+  };
+  const eeClamped = getEnergiEmasPillarReaderState(multiPillar, 99);
+  assert.equal(eeClamped.hasDistinctPillarLead, true);
+  assert.equal(eeClamped.pillarParagraphs.length, 3);
+  assert.equal(eeClamped.hasDistinctEssayLead, false);
+  assert.equal(eeClamped.currentPage, 2);
+  assert.equal(eeClamped.totalPages, 2);
+  assert.deepEqual(eeClamped.essayParagraphs, ['Esai lanjutan halaman 2.']);
+});
+
+test('Donatur Abadi & Manuskrip editorial reader helpers resolve multi-page biographies, provenance leads, paragraph splits, and page clamping', () => {
+  const donor = ETERNAL_ENDOWMENT_DONORS[0];
+  const d1 = getEndowmentDonorReaderState(donor, 1);
+  assert.equal(d1.totalPages, 1);
+  assert.equal(d1.currentPage, 1);
+  assert.equal(d1.hasDistinctLead, false);
+  assert.ok(d1.excerpt.includes('dana abadi'));
+
+  const multiDonor = {
+    ...donor,
+    biography: 'Ringkasan utama biografi wali dana abadi.',
+    pages: [
+      'Narasi lengkap halaman pertama.\n\nParagraf kedua biografi.',
+      'Kelanjutan halaman kedua mengenai wakaf literasi.',
+    ],
+  };
+  const md1 = getEndowmentDonorReaderState(multiDonor, 1);
+  assert.equal(md1.hasDistinctLead, true);
+  assert.equal(md1.totalPages, 2);
+  assert.deepEqual(md1.paragraphs, [
+    'Narasi lengkap halaman pertama.',
+    'Paragraf kedua biografi.',
+  ]);
+  const mdClamped = getEndowmentDonorReaderState(multiDonor, 99);
+  assert.equal(mdClamped.currentPage, 2);
+  assert.equal(mdClamped.activeContent, 'Kelanjutan halaman kedua mengenai wakaf literasi.');
+
+  const ms = MANUSCRIPT_DONORS[0];
+  const m1 = getManuscriptDonorReaderState(ms, 1);
+  assert.equal(m1.totalPages, 3);
+  assert.equal(m1.currentPage, 1);
+  assert.equal(m1.hasDistinctLead, true);
+  assert.ok(m1.excerpt.includes('tiga generasi'));
+
+  const msClamped = getManuscriptDonorReaderState(ms, 500);
+  assert.equal(msClamped.currentPage, 3);
+  assert.equal(msClamped.totalPages, 3);
+  assert.ok(msClamped.activeContent.includes('Salinan terjemahan'));
+
+  const msSameLead = {
+    ...ms,
+    provenanceSummary: 'Provenans sama dengan halaman pertama.',
+    pages: ['Provenans sama dengan halaman pertama.', 'Telaah folio kedua.\n\nAnotasi akhir.'],
+  };
+  assert.equal(getManuscriptDonorReaderState(msSameLead, 1).hasDistinctLead, false);
+  assert.deepEqual(getManuscriptDonorReaderState(msSameLead, 2).paragraphs, [
+    'Telaah folio kedua.',
+    'Anotasi akhir.',
+  ]);
+});
+
+
+

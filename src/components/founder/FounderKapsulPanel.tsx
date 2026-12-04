@@ -89,7 +89,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
   const [featLabel, setFeatLabel] = useState('');
   const [featStdKey, setFeatStdKey] = useState('KONSEPTUAL BLOG · STD-KW');
   const [featTitle, setFeatTitle] = useState('');
-  const [featSubtitle, setFeatSubtitle] = useState('Konseptual Blog · Baca Blog · Halaman PDF: Halaman 1 dari 100');
+  const [featSubtitle, setFeatSubtitle] = useState('Konseptual Blog · Arsip & Kajian Multi-Halaman');
   const [featImage, setFeatImage] = useState<string>(ASSET_IMAGES.visimisi);
   const [featDesc, setFeatDesc] = useState('');
   const [featPdfCode, setFeatPdfCode] = useState('PDF-KW-NEW.TBI.MMXXVI');
@@ -201,7 +201,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
               Manajemen Kapsul Waktu (Konseptual Blog, Galeri Seni &amp; Peta Sephirot)
             </h2>
             <p className="text-xs text-slate-600">
-              Tambah, edit, atau hapus materi Kapsul Waktu. Perubahan langsung tampil pada submenu dan halaman PDF 1–100.
+              Tambah, edit, atau hapus materi Kapsul Waktu. Perubahan langsung tampil pada katalog kartu dan ruang baca artikel multi-halaman.
             </p>
           </div>
         </div>
@@ -314,7 +314,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
               </div>
               <div>
                 <label htmlFor="kw-feat-pdf" className="block text-xs font-bold text-slate-700 mb-1">
-                  Kode PDF
+                  Kode Arsip Dokumen
                 </label>
                 <input
                   id="kw-feat-pdf"
@@ -352,11 +352,11 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
             </div>
             <MultiPageEditor
               textareaId="kw-feat-p1"
-              label="Halaman PDF Baca Blog (Multi-Halaman)"
+              label="Halaman Arsip / Kajian Kapsul (Multi-Halaman)"
               pages={featPages}
               onChange={setFeatPages}
               rows={4}
-              placeholder="Tuliskan isi Halaman 1 dari 100 (Baca Blog)..."
+              placeholder="Tuliskan isi halaman kajian arsip Kapsul Waktu..."
             />
             <div className="flex items-center justify-end gap-2">
               {editFeatId && (
@@ -401,7 +401,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-[#141888]">
-                      {feat.label} · {feat.pdfDocumentCode} · {getKapsulFeaturePagesList(feat).length} Hal
+                      {feat.label} · {feat.pdfDocumentCode} · {getKapsulFeaturePagesList(feat).length} Halaman
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {feat.title}
@@ -532,11 +532,11 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
             </div>
             <MultiPageEditor
               textareaId="gal-p1"
-              label="Halaman Baca Blog PDF (Multi-Halaman)"
+              label="Halaman Uraian Kuratorial Galeri Seni (Multi-Halaman)"
               pages={galPages}
               onChange={setGalPages}
               rows={4}
-              placeholder="Tuliskan isi Halaman 1 dari 100 Konsep Blog Galeri Seni..."
+              placeholder="Tuliskan isi halaman uraian kuratorial Galeri Seni..."
             />
             <div className="flex items-center justify-end gap-2">
               {editGalId !== null && (
@@ -580,7 +580,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-[#141888]">
-                      {art.blogNumberLabel} · {art.archiveCode} · {getGaleriPagesList(art).length} Hal
+                      {art.blogNumberLabel} · {art.archiveCode} · {getGaleriPagesList(art).length} Halaman
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {art.title}
@@ -737,11 +737,11 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
             <MultiPageEditor
               textareaId="sep-p1"
               theme="purple"
-              label="Isi Halaman Baca Blog Sephirot (Multi-Halaman)"
+              label="Isi Halaman Kajian Peta Sephirot (Multi-Halaman)"
               pages={sepPages}
               onChange={setSepPages}
               rows={4}
-              placeholder="Tuliskan isi Halaman 1 dari 100 Blog Peta Sephirot..."
+              placeholder="Tuliskan isi halaman kajian Peta Sephirot..."
             />
             <div className="flex items-center justify-end gap-2">
               {editSepId !== null && (
@@ -786,7 +786,7 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-[#5B21B6]">
-                      {blog.blogNumberLabel} · {blog.sephirotScope} · {getSephirotPagesList(blog).length} Hal
+                      {blog.blogNumberLabel} · {blog.sephirotScope} · {getSephirotPagesList(blog).length} Halaman
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {blog.title}

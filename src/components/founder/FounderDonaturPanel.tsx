@@ -386,7 +386,8 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-amber-800">
-                    {d.tier} · {d.endowmentYear} · {getEndowmentDonorPagesList(d).length} Hal
+                    {d.tier} · {d.endowmentYear} · Total Halaman Biografi:{' '}
+                    {getEndowmentDonorPagesList(d).length}
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">{d.name}</p>
                   <p className="text-[11px] text-slate-600 truncate">{d.endowmentFund}</p>
@@ -512,11 +513,11 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
             </div>
             <MultiPageEditor
               textareaId="ms-p1"
-              label="Halaman PDF Naskah 1 dari 100 (Multi-Halaman)"
+              label="Halaman Isi Manuskrip (Multi-Halaman)"
               pages={mPages}
               onChange={setMPages}
               rows={4}
-              placeholder="Tuliskan isi Halaman 1 dari 100 salinan/transkrip naskah..."
+              placeholder="Tuliskan isi halaman kajian & transkrip manuskrip..."
             />
             <div className="flex items-center justify-end gap-2">
               {editMsId !== null && (
@@ -552,7 +553,8 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-[#141888]">
-                    {ms.accessionCode} · Donatur: {ms.donorName} · {getManuscriptDonorPagesList(ms).length} Hal
+                    {ms.accessionCode} · Donatur: {ms.donorName} · Total Halaman Manuskrip:{' '}
+                    {getManuscriptDonorPagesList(ms).length}
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">
                     {ms.manuscriptTitle}

@@ -156,10 +156,10 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
             <Layers className="w-5 h-5 text-[#5B21B6]" />
             <div>
               <h2 className="font-serif text-lg font-bold text-slate-950">
-                Editor 6 Volume Orbit Codex
+                Editor 6 Volume Naskah Orbit Codex
               </h2>
               <p className="text-xs text-slate-500">
-                Terhubung langsung ke halaman baca khusus Codex 01–06 dan Kapsul Waktu.
+                Terhubung langsung ke katalog kartu dan ruang baca editorial Codex 01–06.
               </p>
             </div>
           </div>
@@ -305,13 +305,13 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
 
           <MultiPageEditor
             textareaId="codex-vol-pages"
-            label="Halaman Materi Codex (Multi-Halaman)"
-            helperText="Setiap halaman pada daftar ini tersinkronisasi langsung dengan halaman baca volume Codex terkait."
+            label="Halaman Naskah Codex (Multi-Halaman)"
+            helperText="Setiap halaman pada daftar ini tersinkronisasi langsung dengan bab kajian pada ruang baca Volume Codex terkait."
             pages={volPages}
             onChange={setVolPages}
             rows={4}
             theme="purple"
-            placeholder="Tuliskan isi halaman materi Codex..."
+            placeholder="Tuliskan isi halaman naskah Codex..."
             required
           />
 
@@ -455,12 +455,12 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
 
           <MultiPageEditor
             textareaId="cb-content"
-            label="Isi Kajian (Multi-Halaman)"
-            helperText="Gunakan + Tambah Halaman Selanjutnya untuk menambah halaman bacaan pada anotasi Rak Blog Codex."
+            label="Halaman Naskah Artikel Codex (Multi-Halaman)"
+            helperText="Gunakan + Tambah Halaman Selanjutnya untuk menambah halaman bacaan pada artikel/catatan Rak Blog Codex."
             pages={blogPages}
             onChange={setBlogPages}
             rows={4}
-            placeholder="Uraian kajian dan catatan manuskrip..."
+            placeholder="Uraian naskah dan catatan manuskrip Codex..."
             required
           />
 
@@ -508,7 +508,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-[#5B21B6]">
-                    {entry.codexCode} · {entry.author} · {getCodexBlogPagesList(entry).length} Hal
+                    {entry.codexCode} · {entry.author} · {getCodexBlogPagesList(entry).length} Halaman Naskah
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">
                     {entry.title}

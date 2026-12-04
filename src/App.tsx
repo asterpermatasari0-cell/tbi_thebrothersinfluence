@@ -498,12 +498,16 @@ export default function App() {
     useState<FounderAdminTab>('keterhubungan');
   const [activeCodexPage, setActiveCodexPage] =
     useState<OrbitCodexPageMode>('front');
+  const [codexResetNonce, setCodexResetNonce] = useState<number>(0);
   const [activeKapsulSubmenu, setActiveKapsulSubmenu] =
     useState<KapsulWaktuSubmenuId>('apa-itu-kapsul-waktu');
+  const [kapsulResetNonce, setKapsulResetNonce] = useState<number>(0);
   const [activeGoldenDawnSubmenu, setActiveGoldenDawnSubmenu] =
     useState<GoldenDawnSubmenuId>('apa-itu-golden-dawn');
+  const [goldenDawnResetNonce, setGoldenDawnResetNonce] = useState<number>(0);
   const [activeDonaturAbadiSubmenu, setActiveDonaturAbadiSubmenu] =
     useState<DonaturAbadiSubmenuId>('profil-donatur');
+  const [donaturResetNonce, setDonaturResetNonce] = useState<number>(0);
   const [selectedPillar, setSelectedPillar] = useState<PillarKey>('profil');
 
   const [sectionData, setSectionData] = useState<SectionDataMap>(() =>
@@ -870,11 +874,13 @@ export default function App() {
   const handleOpenCodexFront = () => {
     navigate('/member/orbit-codex');
     setActiveCodexPage('front');
+    setCodexResetNonce((n) => n + 1);
     window.scrollTo(0, 0);
   };
 
   const handleNavigateCodexSection = (sectionId: OrbitCodexSectionId) => {
     navigate('/member/orbit-codex');
+    setCodexResetNonce((n) => n + 1);
     if (DEDICATED_CODEX_IDS.includes(sectionId as CodexVolumeId)) {
       setActiveCodexPage(sectionId as CodexVolumeId);
       window.scrollTo(0, 0);
@@ -892,7 +898,8 @@ export default function App() {
   const handleNavigateKapsulWaktu = (submenuId: KapsulWaktuSubmenuId) => {
     navigate('/member/kapsul-waktu');
     setActiveKapsulSubmenu(submenuId);
-    if (submenuId === 'galeri-seni' || submenuId === 'peta-sephirot') {
+    setKapsulResetNonce((n) => n + 1);
+    if (submenuId === 'galeri-seni' || submenuId === 'peta-sephirot' || submenuId === 'apa-itu-kapsul-waktu') {
       window.scrollTo(0, 0);
     } else {
       setTimeout(() => {
@@ -909,12 +916,14 @@ export default function App() {
   const handleNavigateGoldenDawn = (submenuId: GoldenDawnSubmenuId) => {
     navigate('/member/golden-dawn');
     setActiveGoldenDawnSubmenu(submenuId);
+    setGoldenDawnResetNonce((n) => n + 1);
     window.scrollTo(0, 0);
   };
 
   const handleNavigateDonaturAbadi = (submenuId: DonaturAbadiSubmenuId) => {
     navigate('/member/donatur-abadi');
     setActiveDonaturAbadiSubmenu(submenuId);
+    setDonaturResetNonce((n) => n + 1);
     window.scrollTo(0, 0);
   };
 
@@ -1503,6 +1512,11 @@ export default function App() {
               <Header
                 activeLanguage={activeLanguage}
                 onNavigateBeranda={() => setReadingBlogId(null)}
+                onNavigateOrbitCodexFront={handleOpenCodexFront}
+                onNavigateCodexSection={handleNavigateCodexSection}
+                onNavigateKapsulWaktu={handleNavigateKapsulWaktu}
+                onNavigateGoldenDawn={handleNavigateGoldenDawn}
+                onNavigateDonaturAbadi={handleNavigateDonaturAbadi}
               />
               <PublicSanctumView
                 sectionData={sectionData}
@@ -1540,6 +1554,11 @@ export default function App() {
               <Header
                 activeLanguage={activeLanguage}
                 onNavigateBeranda={() => setReadingBlogId(null)}
+                onNavigateOrbitCodexFront={handleOpenCodexFront}
+                onNavigateCodexSection={handleNavigateCodexSection}
+                onNavigateKapsulWaktu={handleNavigateKapsulWaktu}
+                onNavigateGoldenDawn={handleNavigateGoldenDawn}
+                onNavigateDonaturAbadi={handleNavigateDonaturAbadi}
               />
               <Routes>
                 <Route
@@ -1563,6 +1582,7 @@ export default function App() {
                       onNavigatePublicTarget={handleNavigatePublicTarget}
                       fontScale={appearance.fontScale}
                       onChangeFontScale={handleChangeBetaFontScale}
+                      resetSignal={codexResetNonce}
                     />
                   }
                 />
@@ -1583,6 +1603,7 @@ export default function App() {
                       onNavigatePublicTarget={handleNavigatePublicTarget}
                       fontScale={appearance.fontScale}
                       onChangeFontScale={handleChangeBetaFontScale}
+                      resetSignal={kapsulResetNonce}
                     />
                   }
                 />
@@ -1605,6 +1626,7 @@ export default function App() {
                       onNavigatePublicTarget={handleNavigatePublicTarget}
                       fontScale={appearance.fontScale}
                       onChangeFontScale={handleChangeBetaFontScale}
+                      resetSignal={goldenDawnResetNonce}
                     />
                   }
                 />
@@ -1625,6 +1647,7 @@ export default function App() {
                       onNavigatePublicTarget={handleNavigatePublicTarget}
                       fontScale={appearance.fontScale}
                       onChangeFontScale={handleChangeBetaFontScale}
+                      resetSignal={donaturResetNonce}
                     />
                   }
                 />

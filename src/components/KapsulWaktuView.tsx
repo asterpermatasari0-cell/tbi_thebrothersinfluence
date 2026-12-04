@@ -3,17 +3,14 @@ import {
   KeyRound,
   ArrowLeft,
   ArrowRight,
-  FileText,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   CheckCircle2,
   Sparkles,
   Image as ImageIcon,
   Network,
   Compass,
   ScrollText,
-  X,
+  SlidersHorizontal,
   Crown,
 } from 'lucide-react';
 import {
@@ -27,12 +24,9 @@ import {
   GALERI_SENI_ARTWORKS,
   SEPHIROT_MATRIX_CONTENT,
   DEFAULT_SEPHIROT_BLOGS,
-  getKapsulPdfPageContent,
-  getGaleriSeniBlogPdfPageContent,
-  getSephirotBlogPdfPageContent,
-  getKapsulFeaturePagesList,
-  getGaleriPagesList,
-  getSephirotPagesList,
+  getKapsulFeatureReaderState,
+  getGaleriArtworkReaderState,
+  getSephirotBlogReaderState,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
 import { BetaReadingJourneyBar } from './BetaReadingJourneyBar';
@@ -49,7 +43,16 @@ interface KapsulWaktuViewProps {
   onNavigatePublicTarget?: (view: MainViewMode, subTarget?: string) => void;
   fontScale?: number;
   onChangeFontScale?: (scale: number) => void;
+  resetSignal?: number;
 }
+
+const cleanEditorialSubtitle = (raw: string): string =>
+  raw
+    .replace(/\s*·\s*Baca Blog\s*·\s*Halaman PDF:\s*Halaman\s*\d+\s*dari\s*\d+/gi, '')
+    .replace(/\s*·\s*Halaman PDF:\s*Halaman\s*\d+\s*dari\s*\d+/gi, '')
+    .replace(/&\s*Halaman PDF/gi, '& Kajian Editorial')
+    .replace(/\bHalaman PDF\b/gi, 'Arsip Multi-Halaman')
+    .trim();
 
 export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
   activeSubmenu,
@@ -62,274 +65,134 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
   onNavigatePublicTarget,
   fontScale = 1,
   onChangeFontScale,
+  resetSignal,
 }) => {
-  const [pdfPageByFeature, setPdfPageByFeature] = useState<
-    Record<string, number>
-  >({});
-  const [readFeatures, setReadFeatures] = useState<Record<string, boolean>>({});
-  const [modalFeatureDoc, setModalFeatureDoc] =
+  const [readingFeatureDoc, setReadingFeatureDoc] =
     useState<KapsulWaktuFeatureDoc | null>(null);
-  const [modalPdfPage, setModalPdfPage] = useState<number>(1);
-  const [readGaleriBlogs, setReadGaleriBlogs] = useState<
-    Record<number, boolean>
-  >({});
-  const [modalGaleriBlog, setModalGaleriBlog] =
+  const [readingFeaturePage, setReadingFeaturePage] = useState<number>(1);
+
+  const [readingGaleriArtwork, setReadingGaleriArtwork] =
     useState<GaleriSeniArtwork | null>(null);
-  const [modalGaleriBlogPage, setModalGaleriBlogPage] = useState<number>(1);
+  const [readingGaleriPage, setReadingGaleriPage] = useState<number>(1);
+
+  const [readingSephirotBlog, setReadingSephirotBlog] =
+    useState<SephirotBlogEntry | null>(null);
+  const [readingSephirotPage, setReadingSephirotPage] = useState<number>(1);
+
+  const [readFeatures, setReadFeatures] = useState<Record<string, boolean>>({});
+  const [readGaleriBlogs, setReadGaleriBlogs] = useState<Record<number, boolean>>(
+    {}
+  );
   const [readSephirotBlogs, setReadSephirotBlogs] = useState<
     Record<number, boolean>
   >({});
-  const [modalSephirotBlog, setModalSephirotBlog] =
-    useState<SephirotBlogEntry | null>(null);
-  const [modalSephirotBlogPage, setModalSephirotBlogPage] = useState<number>(1);
 
-  const [featureCardPageMap, setFeatureCardPageMap] = useState<
-    Record<string, number>
-  >({});
-  const [galeriCardPageMap, setGaleriCardPageMap] = useState<
-    Record<number, number>
-  >({});
-  const [sephirotCardPageMap, setSephirotCardPageMap] = useState<
-    Record<number, number>
-  >({});
+  const [readerFontSize, setReaderFontSize] = useState<
+    'normal' | 'large' | 'xlarge'
+  >('large');
+  const [readerPaperTone, setReaderPaperTone] = useState<'pure' | 'warm'>(
+    'pure'
+  );
 
+  // Close open full-article reader when switching submenu or triggering header reset
   useEffect(() => {
-    if (!modalFeatureDoc && !modalGaleriBlog && !modalSephirotBlog) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setModalFeatureDoc(null);
-        setModalGaleriBlog(null);
-        setModalSephirotBlog(null);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [modalFeatureDoc, modalGaleriBlog, modalSephirotBlog]);
+    setReadingFeatureDoc(null);
+    setReadingGaleriArtwork(null);
+    setReadingSephirotBlog(null);
+    setReadingFeaturePage(1);
+    setReadingGaleriPage(1);
+    setReadingSephirotPage(1);
+  }, [activeSubmenu, resetSignal]);
 
-  const toggleGaleriBlogRead = (blogId: number, force?: boolean) => {
-    setReadGaleriBlogs((prev) => ({
-      ...prev,
-      [blogId]: force !== undefined ? force : !prev[blogId],
-    }));
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const toggleSephirotBlogRead = (blogId: number, force?: boolean) => {
-    setReadSephirotBlogs((prev) => ({
-      ...prev,
-      [blogId]: force !== undefined ? force : !prev[blogId],
-    }));
+  const handleOpenFeatureReader = (doc: KapsulWaktuFeatureDoc) => {
+    setReadingGaleriArtwork(null);
+    setReadingSephirotBlog(null);
+    setReadingFeatureDoc(doc);
+    setReadingFeaturePage(1);
+    scrollToTop();
   };
 
-  const getCurrentPdfPage = (featureId: string): number => {
-    return pdfPageByFeature[featureId] || 1;
+  const handleOpenGaleriReader = (art: GaleriSeniArtwork) => {
+    setReadingFeatureDoc(null);
+    setReadingSephirotBlog(null);
+    setReadingGaleriArtwork(art);
+    setReadingGaleriPage(1);
+    scrollToTop();
   };
 
-  const setFeaturePdfPage = (
-    featureId: string,
-    page: number,
-    maxPages = 100
-  ) => {
-    const safePage = Math.min(Math.max(1, page), Math.max(1, maxPages));
-    setPdfPageByFeature((prev) => ({
-      ...prev,
-      [featureId]: safePage,
-    }));
+  const handleOpenSephirotReader = (blog: SephirotBlogEntry) => {
+    setReadingFeatureDoc(null);
+    setReadingGaleriArtwork(null);
+    setReadingSephirotBlog(blog);
+    setReadingSephirotPage(1);
+    scrollToTop();
   };
 
-  const toggleFeatureRead = (featureId: string, force?: boolean) => {
-    setReadFeatures((prev) => ({
-      ...prev,
-      [featureId]: force !== undefined ? force : !prev[featureId],
-    }));
-  };
+  const proseSizeClass =
+    readerFontSize === 'normal'
+      ? 'text-base'
+      : readerFontSize === 'large'
+      ? 'text-lg'
+      : 'text-xl';
 
-  const openFullPdfModal = (doc: KapsulWaktuFeatureDoc, initialPage?: number) => {
-    setModalFeatureDoc(doc);
-    setModalPdfPage(initialPage ?? getCurrentPdfPage(doc.id));
-  };
+  const paperBgClass =
+    readerPaperTone === 'warm'
+      ? 'bg-[#FBF9F5] border-[#D4AF37]/40'
+      : 'bg-white border-slate-200/80';
 
-  const renderEmbeddedPdfReader = (doc: KapsulWaktuFeatureDoc) => {
-    const currentPdfPage = getCurrentPdfPage(doc.id);
-    const pdfContent = getKapsulPdfPageContent(doc, currentPdfPage);
-    const isRead = !!readFeatures[doc.id];
-    const isBlog = !!doc.isConceptualBlog;
-    const progressPercent = Math.round(
-      (pdfContent.currentPage / Math.max(1, pdfContent.totalPages)) * 100
-    );
-
-    return (
-      <div
-        id={`pdf-reader-${doc.id}`}
-        className="rounded-2xl bg-[#FBF9F5] border border-slate-200/80 shadow-sm p-5 sm:p-8 space-y-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
-          <div className="flex items-center gap-2.5">
-            <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
-            <div>
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#0B1942]">
-                Halaman PDF Fitur · {doc.label}
-              </p>
-              <p className="text-[11px] text-slate-600 font-mono tabular-nums">
-                {doc.pdfDocumentCode} · Halaman PDF: Halaman{' '}
-                {pdfContent.currentPage} dari {pdfContent.totalPages}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+  const renderReaderComfortStrip = () => (
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 py-3 px-4 rounded-xl bg-[#FBF9F5] border border-slate-200/80 text-xs">
+      <div className="flex items-center gap-2 font-serif font-bold text-[#0B1942]">
+        <SlidersHorizontal className="w-3.5 h-3.5 text-[#D4AF37]" />
+        <span>Kenyamanan Ruang Baca</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-1">
+          <span className="text-slate-500 mr-1">Ukuran Huruf:</span>
+          {(['normal', 'large', 'xlarge'] as const).map((sz) => (
             <button
+              key={sz}
               type="button"
-              onClick={() => toggleFeatureRead(doc.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                isRead
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-white border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
+              onClick={() => setReaderFontSize(sz)}
+              className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                readerFontSize === sz
+                  ? 'bg-[#0B1942] text-amber-200'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:border-[#D4AF37]/60'
               }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>
-                {isRead
-                  ? isBlog
-                    ? 'Blog Telah Dibaca'
-                    : 'PDF Telah Dibaca'
-                  : isBlog
-                  ? 'Tandai Blog Dibaca'
-                  : 'Tandai PDF Dibaca'}
-              </span>
+              {sz === 'normal' ? 'Normal' : sz === 'large' ? 'Besar' : 'Ekstra'}
             </button>
-
-            <button
-              type="button"
-              onClick={() => openFullPdfModal(doc, currentPdfPage)}
-              className="px-3.5 py-1.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>
-                {isBlog
-                  ? `Baca Blog (Halaman PDF Halaman ${pdfContent.currentPage} dari ${pdfContent.totalPages})`
-                  : 'Buka Pembaca PDF Penuh'}
-              </span>
-            </button>
-          </div>
+          ))}
         </div>
-
-        {/* Lompat Halaman PDF */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-serif font-bold uppercase tracking-[0.16em] text-amber-800">
-            Lompat Halaman PDF (Halaman 1 dari {pdfContent.totalPages}):
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {Array.from(
-              new Set(
-                [1, 2, 3, 25, 50, pdfContent.totalPages].filter(
-                  (p) => p <= pdfContent.totalPages
-                )
-              )
-            ).map((pNum) => (
-              <button
-                key={pNum}
-                type="button"
-                onClick={() =>
-                  setFeaturePdfPage(doc.id, pNum, pdfContent.totalPages)
-                }
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer tabular-nums ${
-                  currentPdfPage === pNum
-                    ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50'
-                    : 'bg-white border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                }`}
-              >
-                Hal. {pNum}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Konten Halaman PDF */}
-        <div className="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-8 shadow-2xs">
-          <div className="max-w-prose mx-auto space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.16em] text-amber-800">
-                {pdfContent.heading}
-              </p>
-              <span className="text-xs font-mono font-bold text-[#0B1942] tabular-nums">
-                Halaman {pdfContent.currentPage} dari {pdfContent.totalPages} PDF
-              </span>
-            </div>
-            <div className="tbi-gold-hairline w-24" />
-            <p
-              className={`tbi-reading-prose text-slate-800 whitespace-pre-line ${
-                pdfContent.currentPage === 1 ? 'tbi-editorial-dropcap' : ''
-              }`}
-            >
-              {pdfContent.body}
-            </p>
-            <p className="text-[11px] text-slate-500 font-mono pt-3 border-t border-slate-100">
-              {pdfContent.footnote}
-            </p>
-          </div>
-        </div>
-
-        {/* Visual Progress & Navigasi Halaman PDF */}
-        <div className="space-y-3 pt-1">
-          <div
-            role="progressbar"
-            aria-valuenow={progressPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden"
-          >
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <span className="text-slate-500 mr-1">Latar:</span>
+          {(['pure', 'warm'] as const).map((tone) => (
             <button
+              key={tone}
               type="button"
-              disabled={currentPdfPage <= 1}
-              onClick={() =>
-                setFeaturePdfPage(doc.id, currentPdfPage - 1, pdfContent.totalPages)
-              }
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                currentPdfPage <= 1
-                  ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                  : 'bg-white border border-slate-200/80 text-[#0B1942] hover:border-[#D4AF37]/60 cursor-pointer'
+              onClick={() => setReaderPaperTone(tone)}
+              className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                readerPaperTone === tone
+                  ? 'bg-[#0B1942] text-amber-200'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:border-[#D4AF37]/60'
               }`}
             >
-              <ChevronLeft className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Halaman Sebelumnya</span>
+              {tone === 'pure' ? 'Putih Bersih' : 'Krem Hangat'}
             </button>
-
-            <button
-              type="button"
-              disabled={currentPdfPage >= pdfContent.totalPages}
-              onClick={() =>
-                setFeaturePdfPage(doc.id, currentPdfPage + 1, pdfContent.totalPages)
-              }
-              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                currentPdfPage >= pdfContent.totalPages
-                  ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                  : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888] cursor-pointer'
-              }`}
-            >
-              <span>
-                Halaman Selanjutnya (Halaman{' '}
-                {Math.min(pdfContent.totalPages, currentPdfPage + 1)} dari{' '}
-                {pdfContent.totalPages})
-              </span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#D4AF37]" />
-            </button>
-          </div>
+          ))}
         </div>
       </div>
-    );
-  };
+    </div>
+  );
 
   const renderTopSubmenuRail = () => (
-    <div className="bg-[#FDFCF7]/95 backdrop-blur-md border-b border-slate-200/80 sticky top-16 sm:top-20 z-30 shadow-2xs">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-        <div className="hidden sm:flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#0B1942]">
+    <div className="bg-[#FDFCF7]/95 backdrop-blur-md border-b border-slate-200/80 sticky top-16 lg:top-20 z-30 shadow-2xs">
+      <div className="max-w-6xl mx-auto px-4 lg:px-8 py-2.5 lg:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
+        <div className="hidden lg:flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#0B1942] shrink-0">
           <KeyRound className="w-4 h-4 text-[#D4AF37]" />
           <span>Kapsul Waktu</span>
         </div>
@@ -337,7 +200,7 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
         <div
           role="tablist"
           aria-label="Submenu Navigasi Kapsul Waktu"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5 sm:pb-0 sm:flex-wrap"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5 lg:pb-0 lg:flex-wrap"
         >
           {KAPSUL_WAKTU_SUBMENU.map((item) => {
             const isActive = activeSubmenu === item.id;
@@ -348,9 +211,12 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => {
+                  setReadingFeatureDoc(null);
+                  setReadingGaleriArtwork(null);
+                  setReadingSephirotBlog(null);
                   onSelectSubmenu(item.id);
                   if (item.isSeparatePage) {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    scrollToTop();
                   } else {
                     setTimeout(() => {
                       const el = document.getElementById(`section-${item.id}`);
@@ -373,280 +239,1069 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
     </div>
   );
 
-  const renderFullPdfModal = () => {
-    if (!modalFeatureDoc) return null;
-    const pdfContent = getKapsulPdfPageContent(modalFeatureDoc, modalPdfPage);
-    const isRead = !!readFeatures[modalFeatureDoc.id];
-    const isBlog = !!modalFeatureDoc.isConceptualBlog;
-    const isIntroKapsul = modalFeatureDoc.id === 'apa-itu-kapsul-waktu';
-    const progressPercent = Math.round(
-      (pdfContent.currentPage / Math.max(1, pdfContent.totalPages)) * 100
-    );
+  // =========================================================================
+  // KARTU KATALOG A: DOKUMEN KAPSUL WAKTU (KapsulWaktuFeatureDoc)
+  // =========================================================================
+  const renderFeatureEditorialCard = (doc: KapsulWaktuFeatureDoc) => {
+    const state = getKapsulFeatureReaderState(doc, 1);
+    const isHighlighted = activeSubmenu === doc.id;
+    const badgeCode = doc.pdfDocumentCode || doc.standardKey;
 
     return (
-      <div
-        id="bacaBlogCodexModal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={
-          isIntroKapsul
-            ? `Baca Kapsul Waktu ${modalFeatureDoc.title}`
-            : isBlog
-            ? `Baca Blog ${modalFeatureDoc.title}`
-            : `Pembaca PDF ${modalFeatureDoc.title}`
-        }
-        onClick={(e) => {
-          if (e.target === e.currentTarget) {
-            setModalFeatureDoc(null);
-          }
-        }}
-        className="fixed inset-0 z-50 bg-[#0B1942]/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      <article
+        key={doc.id}
+        id={`section-${doc.id}`}
+        className={`relative h-full bg-white rounded-2xl border shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group scroll-mt-32 ${
+          isHighlighted
+            ? 'border-[#0B1942] ring-2 ring-[#D4AF37]/35'
+            : 'border-slate-200/80'
+        }`}
       >
-        <div className="bg-[#FBF9F5] rounded-t-3xl sm:rounded-2xl border border-[#D4AF37]/40 max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl overflow-hidden">
-          {/* Header Banner Gambar Blog / Fitur */}
-          <div className="relative h-44 sm:h-56 bg-[#0B1942]">
-            <ResilientImage
-              src={modalFeatureDoc.image}
-              alt={modalFeatureDoc.title}
-              fallbackLabel={modalFeatureDoc.label}
-              className="w-full h-full object-cover opacity-85"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942] via-[#0B1942]/50 to-transparent" />
-            <button
-              type="button"
-              aria-label="Tutup pembaca PDF"
-              onClick={() => setModalFeatureDoc(null)}
-              className="absolute top-3 right-3 sm:top-4 sm:right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#0B1942]/85 hover:bg-[#0B1942] text-white border border-[#D4AF37]/40 shadow-md cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="absolute bottom-3 left-4 right-4 sm:bottom-5 sm:left-8 sm:right-8 text-white space-y-1">
-              <p className="text-[11px] sm:text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#D4AF37]">
-                {isIntroKapsul
-                  ? `Baca Kapsul Waktu · ${modalFeatureDoc.standardKey} · Hal. ${pdfContent.currentPage}/${pdfContent.totalPages}`
-                  : isBlog
-                  ? `Baca Blog · ${modalFeatureDoc.blogCategoryLabel || modalFeatureDoc.label} · Hal. ${pdfContent.currentPage}/${pdfContent.totalPages}`
-                  : `${modalFeatureDoc.standardKey} · Hal. ${pdfContent.currentPage}/${pdfContent.totalPages}`}
-              </p>
-              <h3 className="font-serif text-lg sm:text-2xl lg:text-3xl font-bold text-white leading-snug line-clamp-2">
-                {modalFeatureDoc.title}
-              </h3>
-              <p className="text-[11px] sm:text-xs text-slate-200 font-mono truncate">
-                {modalFeatureDoc.blogAuthor
-                  ? `Oleh ${modalFeatureDoc.blogAuthor} · ${modalFeatureDoc.blogDate} · `
-                  : ''}
-                Kode PDF: {modalFeatureDoc.pdfDocumentCode} · Halaman{' '}
-                {pdfContent.currentPage} dari {pdfContent.totalPages}
-              </p>
-            </div>
-          </div>
+        {/* Cover Image (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden rounded-t-2xl border-b border-slate-100">
+          <ResilientImage
+            src={doc.image}
+            alt={doc.title}
+            fallbackLabel={doc.label}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+        </div>
 
-          <div className="p-4 sm:p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-200/80 pb-4">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-                {Array.from(
-                  new Set(
-                    [1, 2, 3, 10, 25, 50, 75, pdfContent.totalPages].filter(
-                      (p) => p <= pdfContent.totalPages
-                    )
-                  )
-                ).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => {
-                      setModalPdfPage(p);
-                      setFeaturePdfPage(
-                        modalFeatureDoc.id,
-                        p,
-                        pdfContent.totalPages
-                      );
-                    }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
-                      pdfContent.currentPage === p
-                        ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50'
-                        : 'bg-white border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                    }`}
-                  >
-                    Hal. {p}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <label
-                  htmlFor="kapsulModalPageInput"
-                  className="text-xs font-semibold text-slate-600"
-                >
-                  Halaman PDF:
-                </label>
-                <input
-                  id="kapsulModalPageInput"
-                  type="number"
-                  min={1}
-                  max={pdfContent.totalPages}
-                  value={pdfContent.currentPage}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    if (!Number.isNaN(val)) {
-                      const safe = Math.max(
-                        1,
-                        Math.min(pdfContent.totalPages, val)
-                      );
-                      setModalPdfPage(safe);
-                      setFeaturePdfPage(
-                        modalFeatureDoc.id,
-                        safe,
-                        pdfContent.totalPages
-                      );
-                    }
-                  }}
-                  className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0B1942] text-center tabular-nums"
-                />
-                <span className="text-xs font-semibold text-slate-500">
-                  dari {pdfContent.totalPages}
+        {/* Card Content */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest truncate max-w-[180px]">
+                  {badgeCode}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800">
+                  {doc.label}
                 </span>
               </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                {state.totalPages} Hal
+              </span>
             </div>
 
-            <div className="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-8 shadow-2xs">
-              <div className="max-w-prose mx-auto space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                  <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-amber-800">
-                    {pdfContent.heading}
-                  </p>
-                  <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
-                    Halaman PDF · Halaman {pdfContent.currentPage} dari{' '}
-                    {pdfContent.totalPages}
-                  </span>
-                </div>
-                <div className="tbi-gold-hairline w-24" />
-                <p
-                  className={`tbi-reading-prose text-slate-800 whitespace-pre-line ${
-                    pdfContent.currentPage === 1 ? 'tbi-editorial-dropcap' : ''
-                  }`}
+            <div className="space-y-1.5">
+              <h3 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                <button
+                  type="button"
+                  id={`btn-open-kapsul-${doc.id}`}
+                  onClick={() => handleOpenFeatureReader(doc)}
+                  className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
                 >
-                  {pdfContent.body}
-                </p>
-                <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-100">
-                  {pdfContent.footnote}
-                </p>
-              </div>
+                  {doc.title}
+                </button>
+              </h3>
+              <p className="font-serif text-xs font-semibold text-[#141888] line-clamp-1">
+                {cleanEditorialSubtitle(doc.subtitle)}
+              </p>
             </div>
 
-            <div className="space-y-3 pt-2 border-t border-slate-200/80">
-              <div
-                role="progressbar"
-                aria-valuenow={progressPercent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden"
-              >
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {state.excerpt}
+            </p>
+          </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={pdfContent.currentPage <= 1}
-                    onClick={() => {
-                      const prev = Math.max(1, pdfContent.currentPage - 1);
-                      setModalPdfPage(prev);
-                      setFeaturePdfPage(
-                        modalFeatureDoc.id,
-                        prev,
-                        pdfContent.totalPages
-                      );
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                      pdfContent.currentPage <= 1
-                        ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                        : 'bg-white border border-slate-200/80 text-[#0B1942] hover:border-[#D4AF37]/60 cursor-pointer'
-                    }`}
-                  >
-                    <ChevronLeft className="w-4 h-4 text-[#D4AF37]" /> Halaman Sebelumnya
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pdfContent.currentPage >= pdfContent.totalPages}
-                    onClick={() => {
-                      const next = Math.min(
-                        pdfContent.totalPages,
-                        pdfContent.currentPage + 1
-                      );
-                      setModalPdfPage(next);
-                      setFeaturePdfPage(
-                        modalFeatureDoc.id,
-                        next,
-                        pdfContent.totalPages
-                      );
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                      pdfContent.currentPage >= pdfContent.totalPages
-                        ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                        : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888] cursor-pointer'
-                    }`}
-                  >
-                    Halaman Selanjutnya (Halaman{' '}
-                    {Math.min(pdfContent.totalPages, pdfContent.currentPage + 1)}{' '}
-                    dari {pdfContent.totalPages}) <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2 ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => toggleFeatureRead(modalFeatureDoc.id, true)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                      isRead
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-[#D4AF37] text-[#0B1942] hover:bg-amber-400'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>
-                      {isRead ? 'Telah Ditandai Dibaca' : 'Tandai Selesai Dibaca'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalFeatureDoc(null)}
-                    className="px-4 py-2 rounded-xl border border-slate-200/80 bg-white text-xs font-bold text-slate-700 hover:border-[#D4AF37]/60 cursor-pointer"
-                  >
-                    Tutup
-                  </button>
-                </div>
-              </div>
-            </div>
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-[11px] font-mono text-slate-500 truncate">
+              {doc.standardKey}
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Buka Arsip Kapsul</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
           </div>
         </div>
-      </div>
+      </article>
     );
   };
 
-  // 1. HALAMAN WEB TERPISAH: GALERI SENI (GAMBAR KONSEP GULIR + HALAMAN PDF)
-  if (activeSubmenu === 'galeri-seni') {
-    const galeriDoc =
-      kapsulFeatures.find((f) => f.id === 'galeri-seni') ||
-      KAPSUL_WAKTU_FEATURES[7];
+  // =========================================================================
+  // KARTU KATALOG B: GALERI SENI (GaleriSeniArtwork)
+  // =========================================================================
+  const renderGaleriEditorialCard = (art: GaleriSeniArtwork) => {
+    const state = getGaleriArtworkReaderState(art, 1);
 
+    return (
+      <article
+        key={art.id}
+        id={`galeri-gulir-${art.id}`}
+        className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group scroll-mt-32"
+      >
+        {/* Framed Artwork Cover (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden rounded-t-2xl border-b border-[#D4AF37]/25">
+          <ResilientImage
+            src={art.image}
+            alt={art.title}
+            fallbackLabel={art.archiveCode}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+        </div>
+
+        {/* Card Content */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest shrink-0">
+                  {art.archiveCode}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 line-clamp-1">
+                  {art.medium}
+                </span>
+              </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                {state.totalPages} Hal
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                <button
+                  type="button"
+                  id={`btn-baca-blog-galeri-${art.id}`}
+                  onClick={() => handleOpenGaleriReader(art)}
+                  className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                >
+                  {art.title}
+                </button>
+              </h3>
+              <p className="font-serif text-xs font-semibold text-[#141888] line-clamp-1">
+                {art.author} · {art.scrollOrder}
+              </p>
+            </div>
+
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {state.excerpt}
+            </p>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-xs font-mono text-slate-500 truncate">
+              {art.date}
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Telaah Karya Seni</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  // =========================================================================
+  // KARTU KATALOG C: PETA SEPHIROT (SephirotBlogEntry)
+  // =========================================================================
+  const renderSephirotEditorialCard = (blog: SephirotBlogEntry) => {
+    const state = getSephirotBlogReaderState(blog, 1);
+
+    return (
+      <article
+        key={blog.id}
+        id={`sephirot-card-${blog.id}`}
+        className="relative h-full bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/70 transition-all duration-300 overflow-hidden flex flex-col group scroll-mt-32"
+      >
+        {/* Illustrative Cover (aspect-[16/10], rounded-t-2xl, hover zoom) */}
+        <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden rounded-t-2xl border-b border-slate-100">
+          <ResilientImage
+            src={blog.image}
+            alt={blog.title}
+            fallbackLabel={blog.blogNumberLabel}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/45 via-transparent to-transparent" />
+        </div>
+
+        {/* Card Content */}
+        <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-block px-2.5 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[10px] font-serif font-bold uppercase tracking-widest truncate max-w-[180px]">
+                  {blog.code}
+                </span>
+                <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-800 line-clamp-1">
+                  {blog.pillar || blog.sephirotScope}
+                </span>
+              </div>
+              <span className="text-[11px] font-serif text-slate-500 tabular-nums shrink-0">
+                {state.totalPages} Hal
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="font-serif font-bold text-lg lg:text-xl text-[#0B1942] group-hover:text-[#141888] transition-colors leading-snug line-clamp-2">
+                <button
+                  type="button"
+                  id={`btn-baca-blog-sephirot-${blog.id}`}
+                  onClick={() => handleOpenSephirotReader(blog)}
+                  className="text-left focus:outline-none focus-visible:underline after:absolute after:inset-0 after:z-0 cursor-pointer"
+                >
+                  {blog.title}
+                </button>
+              </h3>
+              <p className="font-serif text-xs font-semibold text-[#141888] line-clamp-1">
+                {blog.sephirotScope} · {blog.author}
+              </p>
+            </div>
+
+            <p className="tbi-reading-prose text-slate-600 text-sm leading-relaxed line-clamp-2">
+              {state.excerpt}
+            </p>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200/70 flex items-center justify-between gap-3">
+            <span className="text-xs font-mono text-slate-500 truncate">
+              {blog.blogNumberLabel}
+            </span>
+            <span className="text-xs font-serif font-bold text-[#0B1942] group-hover:text-[#D4AF37] inline-flex items-center gap-1 shrink-0 transition-colors">
+              <span>Baca Kajian Sephirot</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  // =========================================================================
+  // FASE 2A: RUANG BACA PENUH — DOKUMEN KAPSUL WAKTU (KapsulWaktuFeatureDoc)
+  // =========================================================================
+  if (readingFeatureDoc) {
+    const readerState = getKapsulFeatureReaderState(
+      readingFeatureDoc,
+      readingFeaturePage
+    );
+    const isRead = !!readFeatures[readingFeatureDoc.id];
+    const useDropCap = readerState.currentPage === 1;
+    const isGaleriOrSephirotIntro =
+      readingFeatureDoc.id === 'galeri-seni' ||
+      readingFeatureDoc.id === 'peta-sephirot';
+
+    return (
+      <main id="kapsulFeatureArticleReader" className="flex-1 esoteric-white-bg">
+        {renderTopSubmenuRail()}
+
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-10">
+          {/* Top Navigation Strip */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => {
+                setReadingFeatureDoc(null);
+                scrollToTop();
+              }}
+              className="inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+              <span>Kembali ke Kapsul Waktu</span>
+            </button>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {isGaleriOrSephirotIntro && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReadingFeatureDoc(null);
+                    onSelectSubmenu(
+                      readingFeatureDoc.id as KapsulWaktuSubmenuId
+                    );
+                    scrollToTop();
+                  }}
+                  className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FBF9F5] border border-[#D4AF37]/50 hover:bg-[#0B1942] text-[#0B1942] hover:text-white text-xs font-bold transition cursor-pointer"
+                >
+                  <span>
+                    Buka Koleksi{' '}
+                    {readingFeatureDoc.id === 'galeri-seni'
+                      ? 'Galeri Seni'
+                      : 'Peta Sephirot'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#D4AF37]" />
+                </button>
+              )}
+              {onOpenFounderDashboard && (
+                <button
+                  type="button"
+                  onClick={onOpenFounderDashboard}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-bold transition cursor-pointer"
+                >
+                  <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <span>Kelola di Dasbor Pendiri</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Authoritative Archive Header */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {readingFeatureDoc.pdfDocumentCode ||
+                  readingFeatureDoc.standardKey}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {readingFeatureDoc.standardKey}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
+                Halaman {readerState.currentPage} dari {readerState.totalPages}
+              </span>
+            </div>
+
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {readingFeatureDoc.title}
+            </h1>
+
+            <p className="font-serif text-base lg:text-xl font-semibold text-[#141888] leading-relaxed">
+              {cleanEditorialSubtitle(readingFeatureDoc.subtitle)}
+            </p>
+
+            {(readingFeatureDoc.blogAuthor || readingFeatureDoc.blogDate) && (
+              <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                {readingFeatureDoc.blogAuthor && (
+                  <span>
+                    Kurator:{' '}
+                    <strong className="font-semibold text-[#0B1942]">
+                      {readingFeatureDoc.blogAuthor}
+                    </strong>
+                  </span>
+                )}
+                {readingFeatureDoc.blogAuthor && readingFeatureDoc.blogDate && (
+                  <span aria-hidden="true" className="text-[#D4AF37]">
+                    ·
+                  </span>
+                )}
+                {readingFeatureDoc.blogDate && (
+                  <span>{readingFeatureDoc.blogDate}</span>
+                )}
+              </div>
+            )}
+
+            <div className="tbi-gold-hairline w-32" />
+
+            <figure className="pt-2">
+              <div className="relative aspect-[16/9] max-h-[480px] w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-xl bg-slate-100">
+                <ResilientImage
+                  src={readingFeatureDoc.image}
+                  alt={readingFeatureDoc.title}
+                  fallbackLabel={readingFeatureDoc.label}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </figure>
+          </header>
+
+          {/* Centered Comfortable Serif Reading Column */}
+          <div
+            className={`max-w-3xl mx-auto rounded-2xl border shadow-sm p-6 lg:p-12 space-y-8 transition-colors ${paperBgClass}`}
+          >
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+              <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                {readingFeatureDoc.label} · Halaman{' '}
+                {String(readerState.currentPage).padStart(2, '0')}
+              </span>
+              <span className="text-xs text-slate-500 font-serif tabular-nums">
+                {readerState.currentPage} / {readerState.totalPages}
+              </span>
+            </div>
+
+            {renderReaderComfortStrip()}
+
+            {/* Page 1: Primary Narrative (description) + Gold-Accented KeyPoints Box */}
+            {readerState.currentPage === 1 && (
+              <div className="space-y-7">
+                {readerState.hasDistinctLead && (
+                  <p
+                    className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed whitespace-pre-line tbi-editorial-dropcap`}
+                  >
+                    {readingFeatureDoc.description}
+                  </p>
+                )}
+
+                {readingFeatureDoc.keyPoints.length > 0 && (
+                  <aside
+                    aria-label="Poin Kunci Arsip Kapsul Waktu"
+                    className="rounded-2xl bg-[#FBF9F5] border border-[#D4AF37]/50 p-6 lg:p-7 space-y-3.5"
+                  >
+                    <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                      <span>Poin Kunci Standardisasi &amp; Kajian</span>
+                    </p>
+                    <ul className="space-y-2.5">
+                      {readingFeatureDoc.keyPoints.map((pt, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2.5 text-sm text-slate-700 leading-relaxed"
+                        >
+                          <CheckCircle2 className="w-4 h-4 text-[#D4AF37] shrink-0 mt-1" />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </aside>
+                )}
+              </div>
+            )}
+
+            {/* Active Page Paragraphs from pages[] / pdfOpeningPages[] */}
+            <div
+              className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed space-y-6 whitespace-pre-line`}
+            >
+              {readerState.paragraphs.map((paragraph, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0 && useDropCap && !readerState.hasDistinctLead
+                      ? 'tbi-editorial-dropcap'
+                      : ''
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            <SanctumPaginationBar
+              currentPage={readerState.currentPage}
+              totalPages={readerState.totalPages}
+              onPageChange={(nextPage) => {
+                setReadingFeaturePage(nextPage);
+                scrollToTop();
+              }}
+            />
+
+            <div className="pt-6 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingFeatureDoc(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Kapsul Waktu</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setReadFeatures((prev) => ({
+                    ...prev,
+                    [readingFeatureDoc.id]: !prev[readingFeatureDoc.id],
+                  }))
+                }
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer self-start lg:self-auto ${
+                  isRead
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />
+                <span>
+                  {isRead
+                    ? 'Arsip Telah Ditandai Selesai'
+                    : 'Tandai Selesai Dibaca'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <BetaReadingJourneyBar
+          currentView="kapsul-waktu"
+          currentStepIndex={3}
+          currentStepTitle={`Kapsul Waktu · ${readingFeatureDoc.label}`}
+          fontScale={fontScale}
+          onChangeFontScale={onChangeFontScale}
+          relatedItems={[
+            {
+              label: '← Kembali ke Kapsul Waktu',
+              onClick: () => {
+                setReadingFeatureDoc(null);
+                scrollToTop();
+              },
+            },
+            {
+              label: 'Galeri Seni',
+              onClick: () => {
+                setReadingFeatureDoc(null);
+                onSelectSubmenu('galeri-seni');
+              },
+            },
+            {
+              label: 'Peta Sephirot',
+              onClick: () => {
+                setReadingFeatureDoc(null);
+                onSelectSubmenu('peta-sephirot');
+              },
+            },
+          ]}
+          prevTarget={{
+            label: 'Kembali: Orbit Codex',
+            onClick: () =>
+              onNavigatePublicTarget
+                ? onNavigatePublicTarget('codex', 'apa-itu-codex')
+                : onBackToBeranda(),
+          }}
+          nextTarget={
+            onNavigatePublicTarget
+              ? {
+                  label: 'Lanjut: Golden Dawn (Tahap 4)',
+                  onClick: () =>
+                    onNavigatePublicTarget('golden-dawn', 'apa-itu-golden-dawn'),
+                }
+              : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // FASE 2B: RUANG BACA PENUH — KARYA GALERI SENI (GaleriSeniArtwork)
+  // =========================================================================
+  if (readingGaleriArtwork) {
+    const readerState = getGaleriArtworkReaderState(
+      readingGaleriArtwork,
+      readingGaleriPage
+    );
+    const isRead = !!readGaleriBlogs[readingGaleriArtwork.id];
+    const useDropCap = readerState.currentPage === 1;
+
+    return (
+      <main id="galeriArtworkArticleReader" className="flex-1 esoteric-white-bg">
+        {renderTopSubmenuRail()}
+
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-10">
+          {/* Top Navigation Strip */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingGaleriArtwork(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Galeri Seni</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingGaleriArtwork(null);
+                  onSelectSubmenu('apa-itu-kapsul-waktu');
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FBF9F5] border border-slate-200 hover:border-[#D4AF37]/60 text-xs font-semibold text-slate-700 hover:text-[#0B1942] transition cursor-pointer"
+              >
+                <span>Kapsul Waktu</span>
+              </button>
+            </div>
+
+            {onOpenFounderDashboard && (
+              <button
+                type="button"
+                onClick={onOpenFounderDashboard}
+                className="self-start lg:self-auto min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-bold transition cursor-pointer"
+              >
+                <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Kelola di Dasbor Pendiri</span>
+              </button>
+            )}
+          </div>
+
+          {/* Authoritative Curatorial Header */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {readingGaleriArtwork.archiveCode}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {readingGaleriArtwork.medium}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-xs font-serif font-bold text-[#0B1942] tabular-nums">
+                {readingGaleriArtwork.scrollOrder} · Halaman{' '}
+                {readerState.currentPage} dari {readerState.totalPages}
+              </span>
+            </div>
+
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {readingGaleriArtwork.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+              <span>
+                Kurator:{' '}
+                <strong className="font-semibold text-[#0B1942]">
+                  {readingGaleriArtwork.author}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span>{readingGaleriArtwork.date}</span>
+            </div>
+
+            <div className="tbi-gold-hairline w-32" />
+
+            {/* Museum Curatorial Artwork Frame */}
+            <figure className="pt-2">
+              <div className="p-3 lg:p-5 rounded-2xl bg-[#0B1942] border border-[#D4AF37]/50 shadow-2xl space-y-3">
+                <div className="relative aspect-[16/9] max-h-[520px] w-full rounded-xl overflow-hidden border border-[#D4AF37]/30 bg-slate-950">
+                  <ResilientImage
+                    src={readingGaleriArtwork.image}
+                    alt={readingGaleriArtwork.title}
+                    fallbackLabel={readingGaleriArtwork.archiveCode}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <figcaption className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 px-1 text-xs text-slate-200">
+                  <span className="font-serif font-bold tracking-wider uppercase text-[#D4AF37]">
+                    {readingGaleriArtwork.archiveCode} ·{' '}
+                    {readingGaleriArtwork.blogNumberLabel}
+                  </span>
+                  <span className="font-serif text-slate-300">
+                    Medium: {readingGaleriArtwork.medium}
+                  </span>
+                </figcaption>
+              </div>
+            </figure>
+          </header>
+
+          {/* Curatorial Narrative + Multi-Page Continuation */}
+          <div
+            className={`max-w-3xl mx-auto rounded-2xl border shadow-sm p-6 lg:p-12 space-y-8 transition-colors ${paperBgClass}`}
+          >
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+              <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                Uraian Kuratorial · Halaman{' '}
+                {String(readerState.currentPage).padStart(2, '0')}
+              </span>
+              <span className="text-xs text-slate-500 font-serif tabular-nums">
+                {readerState.currentPage} / {readerState.totalPages}
+              </span>
+            </div>
+
+            {renderReaderComfortStrip()}
+
+            {readerState.currentPage === 1 && readerState.hasDistinctLead && (
+              <p className="tbi-reading-prose font-serif text-slate-800 text-lg leading-relaxed whitespace-pre-line tbi-editorial-dropcap">
+                {readingGaleriArtwork.description}
+              </p>
+            )}
+
+            <div
+              className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed space-y-6 whitespace-pre-line`}
+            >
+              {readerState.paragraphs.map((paragraph, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0 && useDropCap && !readerState.hasDistinctLead
+                      ? 'tbi-editorial-dropcap'
+                      : ''
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            <SanctumPaginationBar
+              currentPage={readerState.currentPage}
+              totalPages={readerState.totalPages}
+              onPageChange={(nextPage) => {
+                setReadingGaleriPage(nextPage);
+                scrollToTop();
+              }}
+            />
+
+            <div className="pt-6 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingGaleriArtwork(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Galeri Seni</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setReadGaleriBlogs((prev) => ({
+                    ...prev,
+                    [readingGaleriArtwork.id]: !prev[readingGaleriArtwork.id],
+                  }))
+                }
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer self-start lg:self-auto ${
+                  isRead
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />
+                <span>
+                  {isRead
+                    ? 'Karya Telah Ditandai Selesai'
+                    : 'Tandai Selesai Ditelaah'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <BetaReadingJourneyBar
+          currentView="kapsul-waktu"
+          currentStepIndex={3}
+          currentStepTitle={`Galeri Seni · ${readingGaleriArtwork.title}`}
+          fontScale={fontScale}
+          onChangeFontScale={onChangeFontScale}
+          relatedItems={[
+            {
+              label: '← Kembali ke Galeri Seni',
+              onClick: () => {
+                setReadingGaleriArtwork(null);
+                scrollToTop();
+              },
+            },
+            {
+              label: 'Peta Sephirot',
+              onClick: () => {
+                setReadingGaleriArtwork(null);
+                onSelectSubmenu('peta-sephirot');
+              },
+            },
+          ]}
+          prevTarget={{
+            label: 'Kembali: Orbit Codex',
+            onClick: () =>
+              onNavigatePublicTarget
+                ? onNavigatePublicTarget('codex', 'apa-itu-codex')
+                : onBackToBeranda(),
+          }}
+          nextTarget={
+            onNavigatePublicTarget
+              ? {
+                  label: 'Lanjut: Golden Dawn (Tahap 4)',
+                  onClick: () =>
+                    onNavigatePublicTarget('golden-dawn', 'apa-itu-golden-dawn'),
+                }
+              : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // FASE 2C: RUANG BACA PENUH — KAJIAN PETA SEPHIROT (SephirotBlogEntry)
+  // =========================================================================
+  if (readingSephirotBlog) {
+    const readerState = getSephirotBlogReaderState(
+      readingSephirotBlog,
+      readingSephirotPage
+    );
+    const isRead = !!readSephirotBlogs[readingSephirotBlog.id];
+    const useDropCap = readerState.currentPage === 1;
+
+    return (
+      <main id="sephirotBlogArticleReader" className="flex-1 esoteric-white-bg">
+        {renderTopSubmenuRail()}
+
+        <article className="py-10 lg:py-16 max-w-5xl mx-auto px-4 lg:px-8 space-y-10">
+          {/* Top Navigation Strip */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingSephirotBlog(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#0B1942] text-[#0B1942] hover:text-white border border-slate-200 hover:border-[#0B1942] text-xs lg:text-sm font-bold transition shadow-2xs cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Peta Sephirot</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingSephirotBlog(null);
+                  onSelectSubmenu('apa-itu-kapsul-waktu');
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FBF9F5] border border-slate-200 hover:border-[#D4AF37]/60 text-xs font-semibold text-slate-700 hover:text-[#0B1942] transition cursor-pointer"
+              >
+                <span>Kapsul Waktu</span>
+              </button>
+            </div>
+
+            {onOpenFounderDashboard && (
+              <button
+                type="button"
+                onClick={onOpenFounderDashboard}
+                className="self-start lg:self-auto min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] text-amber-200 border border-[#D4AF37]/40 text-xs font-bold transition cursor-pointer"
+              >
+                <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Kelola di Dasbor Pendiri</span>
+              </button>
+            )}
+          </div>
+
+          {/* Authoritative Sephirot Header */}
+          <header className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center px-3 py-1 rounded bg-[#0B1942] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold uppercase tracking-widest">
+                {readingSephirotBlog.code}
+              </span>
+              <span className="text-xs font-serif font-bold uppercase tracking-widest text-amber-800">
+                {readingSephirotBlog.sephirotScope}
+              </span>
+              {readingSephirotBlog.pillar && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <span className="text-xs font-serif font-semibold text-[#141888]">
+                    {readingSephirotBlog.pillar}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {readingSephirotBlog.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+              <span>
+                Oleh{' '}
+                <strong className="font-semibold text-[#0B1942]">
+                  {readingSephirotBlog.author}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span>{readingSephirotBlog.blogNumberLabel}</span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span>{readingSephirotBlog.date}</span>
+              <span aria-hidden="true" className="text-[#D4AF37]">
+                ·
+              </span>
+              <span className="font-serif font-bold text-[#0B1942] tabular-nums">
+                Halaman {readerState.currentPage} dari {readerState.totalPages}
+              </span>
+            </div>
+
+            <div className="tbi-gold-hairline w-32" />
+
+            <figure className="pt-2">
+              <div className="relative aspect-[16/9] max-h-[480px] w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-xl bg-slate-100">
+                <ResilientImage
+                  src={readingSephirotBlog.image}
+                  alt={readingSephirotBlog.title}
+                  fallbackLabel={readingSephirotBlog.blogNumberLabel}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </figure>
+          </header>
+
+          {/* Centered Comfortable Serif Reading Column */}
+          <div
+            className={`max-w-3xl mx-auto rounded-2xl border shadow-sm p-6 lg:p-12 space-y-8 transition-colors ${paperBgClass}`}
+          >
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+              <span className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+                Kajian Sephirot · Halaman{' '}
+                {String(readerState.currentPage).padStart(2, '0')}
+              </span>
+              <span className="text-xs text-slate-500 font-serif tabular-nums">
+                {readerState.currentPage} / {readerState.totalPages}
+              </span>
+            </div>
+
+            {renderReaderComfortStrip()}
+
+            {/* Highlighted esotericMeaning callout BEFORE summary & pages */}
+            {readingSephirotBlog.esotericMeaning && (
+              <aside
+                aria-label="Sorotan Makna Esoteris"
+                className="rounded-2xl bg-gradient-to-br from-[#0B1942] to-[#141888] border border-[#D4AF37]/50 p-6 lg:p-7 text-white shadow-md space-y-2.5"
+              >
+                <p className="text-[11px] font-serif font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  Intisari Esoteris · {readingSephirotBlog.sephirotScope}
+                </p>
+                <blockquote className="font-serif text-base lg:text-xl leading-relaxed text-amber-50">
+                  “{readingSephirotBlog.esotericMeaning}”
+                </blockquote>
+              </aside>
+            )}
+
+            {readerState.currentPage === 1 && readerState.hasDistinctLead && (
+              <p className="tbi-reading-prose font-serif text-slate-800 text-lg leading-relaxed whitespace-pre-line tbi-editorial-dropcap">
+                {readingSephirotBlog.summary}
+              </p>
+            )}
+
+            <div
+              className={`tbi-reading-prose font-serif text-slate-800 ${proseSizeClass} leading-relaxed space-y-6 whitespace-pre-line`}
+            >
+              {readerState.paragraphs.map((paragraph, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0 && useDropCap && !readerState.hasDistinctLead
+                      ? 'tbi-editorial-dropcap'
+                      : ''
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            <SanctumPaginationBar
+              currentPage={readerState.currentPage}
+              totalPages={readerState.totalPages}
+              onPageChange={(nextPage) => {
+                setReadingSephirotPage(nextPage);
+                scrollToTop();
+              }}
+            />
+
+            <div className="pt-6 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadingSephirotBlog(null);
+                  scrollToTop();
+                }}
+                className="inline-flex items-center gap-2 text-xs lg:text-sm font-bold text-[#0B1942] hover:text-[#141888] transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Kembali ke Peta Sephirot</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setReadSephirotBlogs((prev) => ({
+                    ...prev,
+                    [readingSephirotBlog.id]: !prev[readingSephirotBlog.id],
+                  }))
+                }
+                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer self-start lg:self-auto ${
+                  isRead
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#D4AF37]" />
+                <span>
+                  {isRead
+                    ? 'Kajian Telah Ditandai Selesai'
+                    : 'Tandai Selesai Dibaca'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <BetaReadingJourneyBar
+          currentView="kapsul-waktu"
+          currentStepIndex={3}
+          currentStepTitle={`Peta Sephirot · ${readingSephirotBlog.title}`}
+          fontScale={fontScale}
+          onChangeFontScale={onChangeFontScale}
+          relatedItems={[
+            {
+              label: '← Kembali ke Peta Sephirot',
+              onClick: () => {
+                setReadingSephirotBlog(null);
+                scrollToTop();
+              },
+            },
+            {
+              label: 'Galeri Seni',
+              onClick: () => {
+                setReadingSephirotBlog(null);
+                onSelectSubmenu('galeri-seni');
+              },
+            },
+          ]}
+          prevTarget={{
+            label: 'Kembali: Orbit Codex',
+            onClick: () =>
+              onNavigatePublicTarget
+                ? onNavigatePublicTarget('codex', 'apa-itu-codex')
+                : onBackToBeranda(),
+          }}
+          nextTarget={
+            onNavigatePublicTarget
+              ? {
+                  label: 'Lanjut: Golden Dawn (Tahap 4)',
+                  onClick: () =>
+                    onNavigatePublicTarget('golden-dawn', 'apa-itu-golden-dawn'),
+                }
+              : undefined
+          }
+        />
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // FASE 1A: HALAMAN KATALOG GALERI SENI (1-Kol Mobile / 3-Kol Desktop)
+  // =========================================================================
+  if (activeSubmenu === 'galeri-seni') {
     return (
       <main id="kapsulGaleriSeniPage" className="flex-1 pb-24">
         {renderTopSubmenuRail()}
 
         <section className="pt-12 pb-14 bg-gradient-to-b from-[#FBF9F5] to-white border-b border-slate-200/80">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-6xl mx-auto px-4 lg:px-8 space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                 <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
-                <span>Halaman Web Terpisah · Galeri Seni Kapsul Waktu</span>
-                <span aria-hidden="true" className="text-slate-300">·</span>
+                <span>Galeri Seni Kapsul Waktu</span>
+                <span aria-hidden="true" className="text-slate-300">
+                  ·
+                </span>
                 <span className="text-[#0B1942]">
-                  {galeriArtworks.length} Gambar Konsep Gulir &amp; Halaman PDF
+                  {galeriArtworks.length} Karya Kuratorial
                 </span>
               </div>
 
@@ -682,59 +1337,27 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
 
             <div className="max-w-4xl space-y-4">
               <h1
-                className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#0B1942] leading-tight"
+                className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-tight"
                 style={{ textWrap: 'balance' }}
               >
                 Galeri Seni Kapsul Waktu:{' '}
                 <span className="text-luxury-gradient">
-                  10 Gambar Kuratorial Konsep Gulir
+                  Koleksi Karya Visual &amp; Kuratorial
                 </span>
               </h1>
               <div className="tbi-gold-hairline w-32" />
-              <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-prose">
-                Halaman web terpisah yang berisi{' '}
-                <strong className="text-[#0B1942]">
-                  Gambar, Judul, dan Deskripsi
-                </strong>
-                . Terdapat{' '}
-                <strong className="text-[#0B1942]">
-                  10 gambar yang mengisi web untuk konsep Gulir
-                </strong>
-                , dilengkapi dengan{' '}
-                <strong className="text-[#0B1942]">
-                  Halaman PDF Galeri Seni
-                </strong>{' '}
-                untuk dibaca oleh setiap anggota.
+              <p className="text-slate-600 text-base lg:text-lg leading-relaxed max-w-prose">
+                Jelajahi sepuluh karya visual terkurasi dalam tradisi estetika
+                The Brothers Influence. Klik setiap kartu karya untuk membuka
+                bingkai museum beresolusi penuh beserta uraian kuratorial
+                multi-halaman.
               </p>
-            </div>
-
-            {/* Navigasi Cepat Gulir Gambar Blog */}
-            <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-serif font-bold uppercase tracking-[0.16em] text-amber-800 mr-1">
-                Gulir Cepat ({galeriArtworks.length} Karya):
-              </span>
-              {galeriArtworks.map((art) => (
-                <a
-                  key={art.id}
-                  href={`#galeri-gulir-${art.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    const el = document.getElementById(
-                      `galeri-gulir-${art.id}`
-                    );
-                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 text-xs font-semibold text-[#0B1942] transition tabular-nums"
-                >
-                  {art.blogNumberLabel}
-                </a>
-              ))}
             </div>
           </div>
         </section>
 
-        {/* Konsep Gulir & Konsep Blog */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+        {/* Grid 1 Kolom Mobile / 3 Kolom Simetris Desktop */}
+        <section className="max-w-6xl mx-auto px-4 lg:px-8 py-12 lg:py-16">
           {galeriArtworks.length === 0 ? (
             <div className="rounded-2xl bg-white border border-slate-200/80 p-10 text-center space-y-3">
               <p className="font-serif text-lg font-bold text-[#0B1942]">
@@ -745,380 +1368,19 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               </p>
             </div>
           ) : (
-          <div id="galeriScrollStream" className="space-y-10">
-            {galeriArtworks.map((art, index) => {
-              const isArtRead = !!readGaleriBlogs[art.id];
-
-              return (
-                <article
-                  key={art.id}
-                  id={`galeri-gulir-${art.id}`}
-                  className="scroll-mt-36 group rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300"
-                >
-                  <div
-                    className={`grid grid-cols-1 lg:grid-cols-12 items-stretch ${
-                      index % 2 === 1 ? 'lg:flex-row-reverse' : ''
-                    }`}
-                  >
-                    <div
-                      className={`lg:col-span-6 relative min-h-[280px] sm:min-h-[340px] bg-slate-100 overflow-hidden ${
-                        index % 2 === 1 ? 'lg:order-2' : ''
-                      }`}
-                    >
-                      <ResilientImage
-                        src={art.image}
-                        alt={art.title}
-                        fallbackLabel={art.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/85 via-[#0B1942]/25 to-transparent" />
-                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#0B1942]/92 border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold">
-                          {art.blogNumberLabel} · Konsep Blog
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => toggleGaleriBlogRead(art.id)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition ${
-                            isArtRead
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-white/95 text-[#0B1942] hover:bg-white'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>
-                            {isArtRead ? 'Telah Dibaca' : 'Wajib Dibaca'}
-                          </span>
-                        </button>
-                      </div>
-                      <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-xs text-white">
-                        <span className="font-serif font-bold uppercase tracking-wider text-[#D4AF37]">
-                          {art.scrollOrder} · Konsep Blog &amp; Gulir
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-200">
-                          {art.archiveCode} · Halaman 1 dari 100
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      className={`lg:col-span-6 p-6 sm:p-10 flex flex-col justify-between space-y-4 ${
-                        index % 2 === 1 ? 'lg:order-1' : ''
-                      }`}
-                    >
-                      <div className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                          <span className="font-serif font-bold uppercase tracking-[0.16em] text-amber-800">
-                            {art.blogNumberLabel} · Konsep Blog
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#0B1942]">
-                            {art.scrollOrder}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{art.medium}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            Oleh {art.author} ({art.date})
-                          </span>
-                        </div>
-
-                        <h2
-                          className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1942] leading-snug"
-                          style={{ textWrap: 'balance' }}
-                        >
-                          {art.title}
-                        </h2>
-
-                        <div className="tbi-gold-hairline w-20" />
-
-                        {(() => {
-                          const artPages = getGaleriPagesList(art);
-                          const currentArtPage = Math.min(
-                            Math.max(1, galeriCardPageMap[art.id] ?? 1),
-                            artPages.length
-                          );
-                          return (
-                            <div className="space-y-3">
-                              <p
-                                className={`tbi-reading-prose text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line ${
-                                  currentArtPage === 1 ? 'tbi-editorial-dropcap' : ''
-                                }`}
-                              >
-                                {artPages[currentArtPage - 1] ?? art.description}
-                              </p>
-                              <SanctumPaginationBar
-                                currentPage={currentArtPage}
-                                totalPages={artPages.length}
-                                onPageChange={(p) =>
-                                  setGaleriCardPageMap((prev) => ({
-                                    ...prev,
-                                    [art.id]: p,
-                                  }))
-                                }
-                                compact
-                              />
-                            </div>
-                          );
-                        })()}
-                      </div>
-
-                      {/* Baris Tombol Utama: Baca Blog -> Buka Blog Halaman PDF Halaman 1 dari 100 */}
-                      <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <button
-                            id={`btn-baca-blog-galeri-${art.id}`}
-                            type="button"
-                            onClick={() => {
-                              setModalGaleriBlog(art);
-                              setModalGaleriBlogPage(1);
-                            }}
-                            className="px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
-                          >
-                            <BookOpen className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                            <span>Baca Blog</span>
-                            <span className="text-[11px] font-normal text-amber-200">
-                              (Halaman PDF · Halaman 1 dari {art.pdfTotalPages})
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => toggleGaleriBlogRead(art.id)}
-                            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                              isArtRead
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>
-                              {isArtRead ? 'Telah Dibaca' : 'Wajib Dibaca'}
-                            </span>
-                          </button>
-                        </div>
-
-                        <span className="text-xs font-mono font-semibold text-slate-500">
-                          {art.blogNumberLabel} · Halaman 1 dari {art.pdfTotalPages}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-          )}
-
-          {modalGaleriBlog && (
             <div
-              id="modalGaleriBlogReader"
-              role="dialog"
-              aria-modal="true"
-              aria-label={`Baca Blog Galeri Seni ${modalGaleriBlog.title}`}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) {
-                  setModalGaleriBlog(null);
-                }
-              }}
-              className="fixed inset-0 z-50 bg-[#0B1942]/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+              id="galeriScrollStream"
+              className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch"
             >
-              <div className="bg-[#FBF9F5] rounded-t-3xl sm:rounded-2xl border border-[#D4AF37]/40 max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl overflow-hidden">
-                <div className="bg-[#0B1942] text-white px-5 py-4 sm:px-8 sm:py-5 flex items-start justify-between gap-3 border-b border-[#D4AF37]/35">
-                  <div className="min-w-0">
-                    <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#D4AF37]">
-                      Baca Blog · {modalGaleriBlog.blogNumberLabel} · Konsep Blog ({modalGaleriBlog.scrollOrder})
-                    </p>
-                    <h3 className="font-serif text-lg sm:text-2xl font-bold text-white mt-1">
-                      {modalGaleriBlog.title}
-                    </h3>
-                    <p className="text-xs text-slate-200 mt-1 font-mono">
-                      Oleh {modalGaleriBlog.author} · {modalGaleriBlog.date} · Kode:{' '}
-                      {modalGaleriBlog.archiveCode} · Halaman PDF: Halaman{' '}
-                      {modalGaleriBlogPage} dari {modalGaleriBlog.pdfTotalPages}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Tutup pembaca blog Galeri Seni"
-                    onClick={() => setModalGaleriBlog(null)}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {(() => {
-                  const modalPageContent = getGaleriSeniBlogPdfPageContent(
-                    modalGaleriBlog,
-                    modalGaleriBlogPage
-                  );
-                  const quickPages = Array.from(
-                    new Set(
-                      [1, 2, 3, 10, 25, 50, 75, modalPageContent.totalPages].filter(
-                        (p) => p <= modalPageContent.totalPages
-                      )
-                    )
-                  );
-                  const progressPct = Math.round(
-                    (modalPageContent.currentPage /
-                      Math.max(1, modalPageContent.totalPages)) *
-                      100
-                  );
-                  return (
-                    <div className="p-4 sm:p-8 space-y-6">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-xl px-3.5 sm:px-4 py-3">
-                        <span className="text-xs font-serif font-bold text-[#0B1942]">
-                          Halaman PDF: Halaman {modalPageContent.currentPage} dari{' '}
-                          {modalPageContent.totalPages}
-                        </span>
-                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                          {quickPages.map((p) => (
-                            <button
-                              key={p}
-                              type="button"
-                              onClick={() => setModalGaleriBlogPage(p)}
-                              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
-                                modalPageContent.currentPage === p
-                                  ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50'
-                                  : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                              }`}
-                            >
-                              Hal. {p}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-8 shadow-2xs">
-                        <div className="max-w-prose mx-auto space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                            <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-amber-800">
-                              {modalPageContent.heading}
-                            </p>
-                            <span className="text-xs font-mono font-bold text-[#0B1942] tabular-nums">
-                              Halaman {modalPageContent.currentPage} dari{' '}
-                              {modalPageContent.totalPages}
-                            </span>
-                          </div>
-                          <div className="tbi-gold-hairline w-24" />
-                          <p
-                            className={`tbi-reading-prose text-slate-800 whitespace-pre-line ${
-                              modalPageContent.currentPage === 1 ? 'tbi-editorial-dropcap' : ''
-                            }`}
-                          >
-                            {modalPageContent.body}
-                          </p>
-                          <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-100">
-                            {modalPageContent.footnote}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 pt-2 border-t border-slate-200/80">
-                        <div
-                          role="progressbar"
-                          aria-valuenow={progressPct}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          className="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden"
-                        >
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={modalPageContent.currentPage <= 1}
-                              onClick={() =>
-                                setModalGaleriBlogPage((p) => Math.max(1, p - 1))
-                              }
-                              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                                modalPageContent.currentPage <= 1
-                                  ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                                  : 'bg-white border border-slate-200/80 text-[#0B1942] hover:border-[#D4AF37]/60 cursor-pointer'
-                              }`}
-                            >
-                              <ChevronLeft className="w-4 h-4 text-[#D4AF37]" /> Halaman Sebelumnya
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                modalPageContent.currentPage >=
-                                modalPageContent.totalPages
-                              }
-                              onClick={() =>
-                                setModalGaleriBlogPage((p) =>
-                                  Math.min(modalPageContent.totalPages, p + 1)
-                                )
-                              }
-                              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                                modalPageContent.currentPage >=
-                                modalPageContent.totalPages
-                                  ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                                  : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888] cursor-pointer'
-                              }`}
-                            >
-                              Halaman Selanjutnya (Halaman{' '}
-                              {Math.min(
-                                modalPageContent.totalPages,
-                                modalPageContent.currentPage + 1
-                              )}{' '}
-                              dari {modalPageContent.totalPages}){' '}
-                              <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-2 ml-auto">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleGaleriBlogRead(modalGaleriBlog.id, true)
-                              }
-                              className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                              <span>Tandai Selesai Dibaca</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setModalGaleriBlog(null)}
-                              className="px-4 py-2 rounded-xl border border-slate-200/80 bg-white text-xs font-bold text-slate-700 hover:border-[#D4AF37]/60 cursor-pointer"
-                            >
-                              Tutup
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
+              {galeriArtworks.map((art) => renderGaleriEditorialCard(art))}
             </div>
           )}
-
-          {/* Halaman PDF Fitur Galeri Seni */}
-          <div className="pt-8 border-t border-slate-200/80">
-            <div className="mb-4 space-y-1">
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
-                Dokumen PDF Terstandarisasi · Galeri Seni
-              </p>
-              <h2 className="font-serif text-2xl font-bold text-[#0B1942]">
-                Halaman PDF Katalog Galeri Seni (10 Gambar Konsep Gulir)
-              </h2>
-            </div>
-            {renderEmbeddedPdfReader(galeriDoc)}
-          </div>
         </section>
 
         <BetaReadingJourneyBar
           currentView="kapsul-waktu"
           currentStepIndex={3}
-          currentStepTitle="Kapsul Waktu · Galeri Seni (10 Karya Konsep Gulir)"
+          currentStepTitle="Kapsul Waktu · Galeri Seni Kuratorial"
           fontScale={fontScale}
           onChangeFontScale={onChangeFontScale}
           relatedItems={[
@@ -1153,32 +1415,30 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               : undefined
           }
         />
-
-        {renderFullPdfModal()}
       </main>
     );
   }
 
-  // 2. HALAMAN WEB TERPISAH: PETA SEPHIROT (APA ITU MATRIKS? GAMBAR 1, GAMBAR 1, BLOG SEPHIROT, KEBENARAN ESOTERIS + HALAMAN PDF)
+  // =========================================================================
+  // FASE 1B: HALAMAN KATALOG PETA SEPHIROT (1-Kol Mobile / 3-Kol Desktop)
+  // =========================================================================
   if (activeSubmenu === 'peta-sephirot') {
-    const sephirotDoc =
-      kapsulFeatures.find((f) => f.id === 'peta-sephirot') ||
-      KAPSUL_WAKTU_FEATURES[8];
-
     return (
       <main id="kapsulPetaSephirotPage" className="flex-1 pb-24">
         {renderTopSubmenuRail()}
 
-        {/* Hero Peta Sephirot */}
         <section className="pt-12 pb-14 bg-gradient-to-b from-[#FBF9F5] to-white border-b border-slate-200/80">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-6xl mx-auto px-4 lg:px-8 space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                 <Network className="w-4 h-4 text-[#D4AF37]" />
-                <span>Halaman Fitur Khusus · Peta Sephirot Kapsul Waktu</span>
-                <span aria-hidden="true" className="text-slate-300">·</span>
+                <span>Peta Sephirot Kapsul Waktu</span>
+                <span aria-hidden="true" className="text-slate-300">
+                  ·
+                </span>
                 <span className="text-[#0B1942]">
-                  Matriks · {sephirotBlogs.length} Blog Sephirot · Kebenaran Esoteris · PDF
+                  Matriks · {sephirotBlogs.length} Kajian Sephirot · Kebenaran
+                  Esoteris
                 </span>
               </div>
 
@@ -1213,60 +1473,48 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
 
             <div className="max-w-4xl space-y-4">
               <h1
-                className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#0B1942] leading-tight"
+                className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-tight"
                 style={{ textWrap: 'balance' }}
               >
                 Peta Sephirot:{' '}
                 <span className="text-luxury-gradient">
-                  Apa Itu Matriks, 10 Gambar Sephirot &amp; Kebenaran Esoteris
+                  Arsitektur Matriks, Sepuluh Simpul &amp; Kebenaran Esoteris
                 </span>
               </h1>
               <div className="tbi-gold-hairline w-32" />
-              <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-prose">
-                Halaman web Peta Sephirot memuat kajian{' '}
-                <strong className="text-[#0B1942]">Apa Itu Matriks?</strong>{' '}
-                beserta dua pelat visual{' '}
-                <strong className="text-[#0B1942]">Gambar 1</strong> dan{' '}
-                <strong className="text-[#0B1942]">Gambar 1</strong>,{' '}
-                <strong className="text-[#0B1942]">
-                  Penjelasan isi dari 10 gambar Sephirot
-                </strong>
-                , rumusan{' '}
-                <strong className="text-[#0B1942]">Kebenaran Esoteris</strong>,
-                serta{' '}
-                <strong className="text-[#0B1942]">
-                  Halaman PDF Peta Sephirot
-                </strong>{' '}
-                untuk dibaca.
+              <p className="text-slate-600 text-base lg:text-lg leading-relaxed max-w-prose">
+                Telusuri kajian <strong className="text-[#0B1942]">Apa Itu Matriks?</strong>{' '}
+                beserta tiga belas artikel editorial Peta Sephirot dari Kether
+                hingga Malkuth. Klik setiap kartu kajian untuk membaca intisari
+                esoteris serta uraian multi-halamannya secara utuh.
               </p>
             </div>
           </div>
         </section>
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
-          {/* BAGIAN A: APA ITU MATRIKS? + GAMBAR 1 & GAMBAR 1 */}
+        <div className="max-w-6xl mx-auto px-4 lg:px-8 py-12 space-y-16">
+          {/* BAGIAN 01: APA ITU MATRIKS? */}
           <section
             id="apa-itu-matriks"
-            className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-6 sm:p-10 space-y-8"
+            className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-6 lg:p-10 space-y-8"
           >
             <div className="max-w-prose space-y-3">
               <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
                 Bagian 01 · Peta Sephirot
               </p>
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#0B1942] leading-tight">
+              <h2 className="font-serif text-2xl lg:text-4xl font-bold text-[#0B1942] leading-tight">
                 {SEPHIROT_MATRIX_CONTENT.matrixTitle}
               </h2>
-              <p className="text-xs sm:text-sm font-semibold text-[#141888]">
+              <p className="text-xs lg:text-sm font-semibold text-[#141888]">
                 {SEPHIROT_MATRIX_CONTENT.matrixSubtitle}
               </p>
               <div className="tbi-gold-hairline w-24" />
-              <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm sm:text-base leading-relaxed">
+              <p className="tbi-reading-prose tbi-editorial-dropcap text-slate-700 text-sm lg:text-base leading-relaxed">
                 {SEPHIROT_MATRIX_CONTENT.matrixDescription}
               </p>
             </div>
 
-            {/* Dua Pelat Visual: Gambar 1 dan Gambar 1 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
               <div className="h-full group rounded-2xl bg-[#FBF9F5] border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-lg transition-all duration-300 overflow-hidden flex flex-col justify-between">
                 <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
                   <ResilientImage
@@ -1283,8 +1531,8 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                     <span>Matriks Makrokosmos</span>
                   </div>
                 </div>
-                <div className="p-5 sm:p-6 space-y-2 flex-1">
-                  <h3 className="font-serif text-lg sm:text-xl font-bold text-[#0B1942]">
+                <div className="p-6 space-y-2 flex-1">
+                  <h3 className="font-serif text-lg lg:text-xl font-bold text-[#0B1942]">
                     {SEPHIROT_MATRIX_CONTENT.gambar1First.title}
                   </h3>
                   <p className="text-slate-600 text-sm leading-relaxed">
@@ -1309,8 +1557,8 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
                     <span>Matriks Mikrokosmos</span>
                   </div>
                 </div>
-                <div className="p-5 sm:p-6 space-y-2 flex-1">
-                  <h3 className="font-serif text-lg sm:text-xl font-bold text-[#0B1942]">
+                <div className="p-6 space-y-2 flex-1">
+                  <h3 className="font-serif text-lg lg:text-xl font-bold text-[#0B1942]">
                     {SEPHIROT_MATRIX_CONTENT.gambar1Second.title}
                   </h3>
                   <p className="text-slate-600 text-sm leading-relaxed">
@@ -1321,371 +1569,66 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             </div>
           </section>
 
-          {/* BAGIAN B: 13 BLOG · KONSEP BLOG PETA SEPHIROT */}
+          {/* BAGIAN 02: KATALOG KARTU KAJIAN SEPHIROT (1-Kol Mobile / 3-Kol Desktop) */}
           <section id="sepuluh-gambar-sephirot" className="space-y-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="max-w-3xl space-y-2">
                 <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
-                  Bagian 02 · Peta Sephirot · 13 Blog (Konsep Blog)
+                  Bagian 02 · Peta Sephirot
                 </p>
-                <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#0B1942] leading-tight">
-                  13 Blog Kajian Peta Sephirot &amp; Penjelasan 10 Gambar Sephirot
+                <h2 className="font-serif text-2xl lg:text-4xl font-bold text-[#0B1942] leading-tight">
+                  Kajian Peta Sephirot &amp; Penjelasan Sepuluh Simpul Cahaya
                 </h2>
-                <p className="text-slate-600 text-sm sm:text-base leading-relaxed max-w-prose">
-                  Tiga belas artikel Konsep Blog terstandarisasi (Blog 01 / 13
-                  hingga Blog 13 / 13) yang menguraikan kesepuluh simpul cahaya
-                  Peta Sephirot dari Kether hingga Malkuth beserta tiga sintesis
-                  Triad. Klik <strong className="text-[#0B1942]">Baca Blog</strong> pada setiap kartu untuk
-                  membuka <strong className="text-[#0B1942]">Halaman PDF: Halaman 1 dari 100</strong>.
+                <p className="text-slate-600 text-sm lg:text-base leading-relaxed max-w-prose">
+                  Klik setiap kartu kajian Peta Sephirot di bawah ini untuk
+                  membuka artikel lengkap beserta sorotan Intisari Esoteris dan
+                  halaman lanjutannya.
                 </p>
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B1942]/5 border border-[#0B1942]/15 text-xs font-serif font-bold text-[#0B1942]">
+              <div className="inline-flex items-center gap-2 self-start lg:self-auto px-3.5 py-2 rounded-xl bg-[#0B1942]/5 border border-[#0B1942]/15 text-xs font-serif font-bold text-[#0B1942]">
                 <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-                <span>{sephirotBlogs.length} Blog · Konsep Blog · Halaman 1 dari 100 PDF</span>
+                <span>{sephirotBlogs.length} Kajian Sephirot</span>
               </div>
             </div>
 
             {sephirotBlogs.length === 0 ? (
               <div className="rounded-2xl bg-white border border-slate-200/80 p-10 text-center space-y-2">
                 <p className="font-serif text-lg font-bold text-[#0B1942]">
-                  Belum ada blog Peta Sephirot
+                  Belum ada kajian Peta Sephirot
                 </p>
                 <p className="text-sm text-slate-600">
-                  Tambahkan blog kajian Peta Sephirot melalui Dasbor Pendiri.
+                  Tambahkan kajian Peta Sephirot melalui Dasbor Pendiri.
                 </p>
               </div>
             ) : (
-            <div
-              id="sephirotBlogsGrid"
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 items-stretch"
-            >
-              {sephirotBlogs.map((blog) => {
-                const isBlogRead = !!readSephirotBlogs[blog.id];
-                const blogTotalPdf = Math.max(1, blog.pdfTotalPages || 100);
-                const cardPages = getSephirotPagesList(blog);
-                const activeCardPage = Math.min(
-                  sephirotCardPageMap[blog.id] || 1,
-                  Math.max(1, cardPages.length)
-                );
-                const activeCardText = cardPages[activeCardPage - 1] ?? blog.summary;
-
-                return (
-                  <article
-                    key={blog.id}
-                    className="h-full group rounded-2xl bg-white border border-slate-200/80 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300"
-                  >
-                    <div>
-                      <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
-                        <ResilientImage
-                          src={blog.image}
-                          alt={blog.title}
-                          fallbackLabel={blog.blogNumberLabel}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/85 via-[#0B1942]/25 to-transparent" />
-                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-serif font-bold text-[#D4AF37] bg-[#0B1942]/92 border border-[#D4AF37]/40 px-2.5 py-1 rounded-lg">
-                            {blog.blogNumberLabel} · Konsep Blog
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => toggleSephirotBlogRead(blog.id)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition ${
-                              isBlogRead
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-white/95 text-[#0B1942] hover:bg-white'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>
-                              {isBlogRead ? 'Telah Dibaca' : 'Wajib Dibaca'}
-                            </span>
-                          </button>
-                        </div>
-                        <div className="absolute bottom-3 left-4 right-4 text-xs text-white">
-                          <p className="font-serif font-bold text-amber-200">
-                            {blog.sephirotScope}
-                          </p>
-                          <p className="text-[11px] text-slate-200 font-mono">
-                            {blog.code} · Halaman PDF: Halaman 1 dari {blogTotalPdf}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="p-6 space-y-3.5">
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <span>{blog.author}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{blog.date}</span>
-                        </div>
-
-                        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#0B1942] leading-snug">
-                          {blog.title}
-                        </h3>
-
-                        <p className="text-slate-600 text-xs sm:text-sm leading-relaxed whitespace-pre-line">
-                          {activeCardText}
-                        </p>
-
-                        <SanctumPaginationBar
-                          compact
-                          currentPage={activeCardPage}
-                          totalPages={cardPages.length}
-                          onPageChange={(nextPage) =>
-                            setSephirotCardPageMap((prev) => ({
-                              ...prev,
-                              [blog.id]: nextPage,
-                            }))
-                          }
-                        />
-
-                        {blog.esotericMeaning && (
-                          <div className="pt-2.5 border-t border-slate-100 text-xs text-slate-700 leading-relaxed">
-                            <strong className="text-[#0B1942] font-serif">
-                              Intisari Esoteris:
-                            </strong>{' '}
-                            {blog.esotericMeaning}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="px-6 py-4 bg-[#FBF9F5] border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        id={`btn-baca-blog-sephirot-${blog.id}`}
-                        type="button"
-                        onClick={() => {
-                          setModalSephirotBlog(blog);
-                          setModalSephirotBlogPage(1);
-                        }}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
-                      >
-                        <BookOpen className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                        <span>Baca Blog (Halaman PDF · Halaman 1 dari {blogTotalPdf})</span>
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-            )}
-
-            {modalSephirotBlog && (
               <div
-                id="modalSephirotBlogReader"
-                role="dialog"
-                aria-modal="true"
-                aria-label={`Pembaca Blog Sephirot ${modalSephirotBlog.title}`}
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) {
-                    setModalSephirotBlog(null);
-                  }
-                }}
-                className="fixed inset-0 z-50 bg-[#0B1942]/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+                id="sephirotBlogsGrid"
+                className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch"
               >
-                <div className="bg-[#FBF9F5] rounded-t-3xl sm:rounded-2xl border border-[#D4AF37]/40 max-w-4xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl overflow-hidden">
-                  {(() => {
-                    const modalPageContent = getSephirotBlogPdfPageContent(
-                      modalSephirotBlog,
-                      modalSephirotBlogPage
-                    );
-                    const quickPages = Array.from(
-                      new Set(
-                        [1, 2, 3, 10, 25, 50, 75, modalPageContent.totalPages].filter(
-                          (p) => p <= modalPageContent.totalPages
-                        )
-                      )
-                    );
-                    const progressPct = Math.round(
-                      (modalPageContent.currentPage /
-                        Math.max(1, modalPageContent.totalPages)) *
-                        100
-                    );
-                    return (
-                      <>
-                        <div className="bg-[#0B1942] text-white px-5 py-4 sm:px-8 sm:py-5 flex items-start justify-between gap-3 border-b border-[#D4AF37]/35">
-                          <div className="min-w-0">
-                            <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-[#D4AF37]">
-                              Baca Blog · {modalSephirotBlog.blogNumberLabel} ·{' '}
-                              {modalSephirotBlog.sephirotScope}
-                            </p>
-                            <h3 className="font-serif text-lg sm:text-2xl font-bold text-white mt-1">
-                              {modalSephirotBlog.title}
-                            </h3>
-                            <p className="text-xs text-slate-200 mt-1 font-mono">
-                              Oleh {modalSephirotBlog.author} ·{' '}
-                              {modalSephirotBlog.date} · Kode:{' '}
-                              {modalSephirotBlog.code} · Halaman PDF: Halaman{' '}
-                              {modalPageContent.currentPage} dari{' '}
-                              {modalPageContent.totalPages}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label="Tutup pembaca blog Sephirot"
-                            onClick={() => setModalSephirotBlog(null)}
-                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
-                          >
-                            <X className="w-5 h-5" />
-                          </button>
-                        </div>
-
-                        <div className="p-4 sm:p-8 space-y-6">
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-xl px-3.5 sm:px-4 py-3">
-                            <span className="text-xs font-serif font-bold text-[#0B1942]">
-                              Halaman PDF: Halaman {modalPageContent.currentPage} dari{' '}
-                              {modalPageContent.totalPages}
-                            </span>
-                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                              {quickPages.map((p) => (
-                                <button
-                                  key={p}
-                                  type="button"
-                                  onClick={() => setModalSephirotBlogPage(p)}
-                                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer tabular-nums ${
-                                    modalPageContent.currentPage === p
-                                      ? 'bg-[#0B1942] text-amber-200 border border-[#D4AF37]/50'
-                                      : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                                  }`}
-                                >
-                                  Hal. {p}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-8 shadow-2xs">
-                            <div className="max-w-prose mx-auto space-y-4">
-                              <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                                <p className="text-xs font-serif font-bold uppercase tracking-[0.18em] text-amber-800">
-                                  {modalPageContent.heading}
-                                </p>
-                                <span className="text-xs font-mono font-bold text-[#0B1942] tabular-nums">
-                                  Halaman {modalPageContent.currentPage} dari{' '}
-                                  {modalPageContent.totalPages}
-                                </span>
-                              </div>
-                              <div className="tbi-gold-hairline w-24" />
-                              <p
-                                className={`tbi-reading-prose text-slate-800 whitespace-pre-line ${
-                                  modalPageContent.currentPage === 1 ? 'tbi-editorial-dropcap' : ''
-                                }`}
-                              >
-                                {modalPageContent.body}
-                              </p>
-                              <p className="text-xs text-slate-500 font-mono pt-3 border-t border-slate-100">
-                                {modalPageContent.footnote}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="space-y-3 pt-2 border-t border-slate-200/80">
-                            <div
-                              role="progressbar"
-                              aria-valuenow={progressPct}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              className="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden"
-                            >
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-[#0B1942] via-[#141888] to-[#D4AF37] transition-all duration-300"
-                                style={{ width: `${progressPct}%` }}
-                              />
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={modalPageContent.currentPage <= 1}
-                                  onClick={() =>
-                                    setModalSephirotBlogPage((p) => Math.max(1, p - 1))
-                                  }
-                                  className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                                    modalPageContent.currentPage <= 1
-                                      ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                                      : 'bg-white border border-slate-200/80 text-[#0B1942] hover:border-[#D4AF37]/60 cursor-pointer'
-                                  }`}
-                                >
-                                  <ChevronLeft className="w-4 h-4 text-[#D4AF37]" /> Halaman Sebelumnya
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={
-                                    modalPageContent.currentPage >=
-                                    modalPageContent.totalPages
-                                  }
-                                  onClick={() =>
-                                    setModalSephirotBlogPage((p) =>
-                                      Math.min(modalPageContent.totalPages, p + 1)
-                                    )
-                                  }
-                                  className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
-                                    modalPageContent.currentPage >=
-                                    modalPageContent.totalPages
-                                      ? 'bg-slate-200/70 text-slate-400 cursor-not-allowed'
-                                      : 'bg-[#0B1942] text-white border border-[#D4AF37]/40 hover:bg-[#141888] cursor-pointer'
-                                  }`}
-                                >
-                                  Halaman Selanjutnya (Halaman{' '}
-                                  {Math.min(
-                                    modalPageContent.totalPages,
-                                    modalPageContent.currentPage + 1
-                                  )}{' '}
-                                  dari {modalPageContent.totalPages}){' '}
-                                  <ChevronRight className="w-4 h-4 text-[#D4AF37]" />
-                                </button>
-                              </div>
-
-                              <div className="flex items-center gap-2 ml-auto">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    toggleSephirotBlogRead(modalSephirotBlog.id, true)
-                                  }
-                                  className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                                >
-                                  <CheckCircle2 className="w-4 h-4" />
-                                  <span>Tandai Selesai Dibaca</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setModalSephirotBlog(null)}
-                                  className="px-4 py-2 rounded-xl border border-slate-200/80 bg-white text-xs font-bold text-slate-700 hover:border-[#D4AF37]/60 cursor-pointer"
-                                >
-                                  Tutup
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
+                {sephirotBlogs.map((blog) => renderSephirotEditorialCard(blog))}
               </div>
             )}
           </section>
 
-          {/* BAGIAN C: KEBENARAN ESOTERIS */}
+          {/* BAGIAN 03: KEBENARAN ESOTERIS */}
           <section
             id="kebenaran-esoteris"
-            className="rounded-2xl bg-[#0B1942] border border-[#D4AF37]/40 text-white p-6 sm:p-10 lg:p-12 space-y-6 shadow-lg"
+            className="rounded-2xl bg-[#0B1942] border border-[#D4AF37]/40 text-white p-6 lg:p-12 space-y-6 shadow-lg"
           >
             <div className="max-w-3xl space-y-2.5">
               <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
                 Bagian 03 · Sintesis Peta Sephirot
               </p>
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold text-white leading-tight">
+              <h2 className="font-serif text-2xl lg:text-4xl font-bold text-white leading-tight">
                 {SEPHIROT_MATRIX_CONTENT.esotericTruthTitle}
               </h2>
-              <p className="text-xs sm:text-sm text-amber-200 font-medium">
+              <p className="text-xs lg:text-sm text-amber-200 font-medium">
                 {SEPHIROT_MATRIX_CONTENT.esotericTruthSubtitle}
               </p>
               <div className="tbi-gold-hairline w-28 pt-1 opacity-75" />
             </div>
 
-            <div className="space-y-5 max-w-prose text-slate-200 text-sm sm:text-base leading-relaxed">
+            <div className="space-y-5 max-w-prose text-slate-200 text-sm lg:text-base leading-relaxed">
               {SEPHIROT_MATRIX_CONTENT.esotericTruthParagraphs.map(
                 (para, idx) => (
                   <p
@@ -1698,11 +1641,11 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-5 border-t border-white/15 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-5 border-t border-white/15 items-stretch">
               {SEPHIROT_MATRIX_CONTENT.esotericTruthAxioms.map((axiom, idx) => (
                 <div
                   key={idx}
-                  className="h-full p-4 rounded-xl bg-white/8 border border-[#D4AF37]/25 text-xs sm:text-sm text-slate-100 leading-relaxed"
+                  className="h-full p-4 rounded-xl bg-white/8 border border-[#D4AF37]/25 text-xs lg:text-sm text-slate-100 leading-relaxed"
                 >
                   <span className="font-serif font-bold text-[#D4AF37] mr-2">
                     0{idx + 1}.
@@ -1712,25 +1655,12 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               ))}
             </div>
           </section>
-
-          {/* BAGIAN D: HALAMAN PDF FITUR PETA SEPHIROT */}
-          <section id="pdf-peta-sephirot" className="space-y-4">
-            <div className="space-y-1">
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
-                Bagian 04 · Dokumen PDF Terstandarisasi
-              </p>
-              <h2 className="font-serif text-2xl font-bold text-[#0B1942]">
-                Halaman PDF Peta Sephirot &amp; Kebenaran Esoteris
-              </h2>
-            </div>
-            {renderEmbeddedPdfReader(sephirotDoc)}
-          </section>
         </div>
 
         <BetaReadingJourneyBar
           currentView="kapsul-waktu"
           currentStepIndex={3}
-          currentStepTitle="Kapsul Waktu · Peta Sephirot, Matriks & Kebenaran Esoteris"
+          currentStepTitle="Kapsul Waktu · Peta Sephirot & Kebenaran Esoteris"
           fontScale={fontScale}
           onChangeFontScale={onChangeFontScale}
           relatedItems={[
@@ -1765,114 +1695,148 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
               : undefined
           }
         />
-
-        {renderFullPdfModal()}
       </main>
     );
   }
 
-  // 3. BERANDA KAPSUL WAKTU (APA ITU KAPSUL WAKTU, CODEX 1–6, SERTA PORTAL KE GALERI SENI & PETA SEPHIROT)
-  const introDoc =
-    kapsulFeatures.find((f) => f.id === 'apa-itu-kapsul-waktu') ||
-    kapsulFeatures[0];
-  const codexDocs = kapsulFeatures.filter(
-    (f) =>
-      f.id !== 'galeri-seni' &&
-      f.id !== 'peta-sephirot' &&
-      (!introDoc || f.id !== introDoc.id)
+  // =========================================================================
+  // FASE 1C: BERANDA KAPSUL WAKTU — KATALOG ARSIP & KONSEPTUAL BLOG
+  // =========================================================================
+  const archiveFeatureCards = kapsulFeatures.filter(
+    (f) => f.id !== 'galeri-seni' && f.id !== 'peta-sephirot'
   );
 
   return (
     <main id="kapsulWaktuView" className="flex-1 pb-24">
       {renderTopSubmenuRail()}
 
-      {/* Hero Beranda Kapsul Waktu */}
+      {/* Hero Editorial Kapsul Waktu */}
       <section className="pt-12 pb-14 bg-gradient-to-b from-[#FBF9F5] to-white border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {onOpenFounderDashboard && (
+        <div className="max-w-6xl mx-auto px-4 lg:px-8 space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+              <Compass className="w-4 h-4 text-[#D4AF37]" />
+              <span>Kunci Standardisasi Lintas Zaman</span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-[#0B1942]">Kapsul Waktu TBI</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onOpenFounderDashboard && (
+                <button
+                  type="button"
+                  onClick={onOpenFounderDashboard}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-amber-200 text-xs font-bold transition cursor-pointer shadow-xs"
+                >
+                  <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <span>Kelola di Dasbor Pendiri</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onOpenFounderDashboard}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-amber-200 text-xs font-bold transition cursor-pointer shadow-xs"
+                onClick={onBackToBeranda}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200/80 bg-white hover:border-[#D4AF37]/60 text-xs font-bold text-[#0B1942] transition cursor-pointer"
               >
-                <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>Kelola di Dasbor Pendiri</span>
+                <ArrowLeft className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <span>Kembali ke Beranda Utama</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onBackToBeranda}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200/80 bg-white hover:border-[#D4AF37]/60 text-xs font-bold text-[#0B1942] transition cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Kembali ke Beranda Utama</span>
-            </button>
+            </div>
           </div>
 
-          {/* Kartu Akses Cepat ke Halaman Web Terpisah: Galeri Seni & Peta Sephirot */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 items-stretch">
-            <div className="h-full rounded-2xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-xl transition-all duration-300 p-6 sm:p-7 flex flex-col justify-between gap-4 shadow-sm">
+          <div className="max-w-4xl space-y-4">
+            <h1
+              className="font-serif text-3xl lg:text-5xl font-bold text-[#0B1942] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              Kapsul Waktu:{' '}
+              <span className="text-luxury-gradient">
+                Arsip Konseptual, Galeri Seni &amp; Peta Sephirot
+              </span>
+            </h1>
+            <div className="tbi-gold-hairline w-32" />
+            <p className="text-slate-600 text-base lg:text-lg leading-relaxed max-w-prose">
+              Pilih setiap kartu arsip{' '}
+              <strong className="text-[#0B1942] font-semibold">
+                Kapsul Waktu &amp; Codex 1–6
+              </strong>{' '}
+              di bawah ini untuk membaca naskah secara penuh, atau masuki ruang
+              kuratorial{' '}
+              <strong className="text-[#0B1942] font-semibold">
+                Galeri Seni
+              </strong>{' '}
+              serta{' '}
+              <strong className="text-[#0B1942] font-semibold">
+                Peta Sephirot
+              </strong>
+              .
+            </p>
+          </div>
+
+          {/* Portal Cepat ke Ruang Kuratorial Terpisah: Galeri Seni & Peta Sephirot */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 items-stretch">
+            <div className="h-full rounded-2xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-xl transition-all duration-300 p-6 lg:p-7 flex flex-col justify-between gap-4 shadow-sm">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-serif font-bold uppercase tracking-[0.16em] text-[#0B1942]">
-                  <span>Halaman Web Terpisah · STD-KW-GS</span>
-                  <span className="text-amber-800">10 Gambar Konsep Gulir</span>
+                  <span>Koleksi Kuratorial · STD-KW-GS</span>
+                  <span className="text-amber-800">
+                    {galeriArtworks.length} Karya Visual
+                  </span>
                 </div>
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#0B1942]">
-                  Galeri Seni (Gambar, Judul &amp; Deskripsi)
+                <h2 className="font-serif text-xl lg:text-2xl font-bold text-[#0B1942]">
+                  Galeri Seni Kapsul Waktu
                 </h2>
                 <div className="tbi-gold-hairline w-20" />
                 <p className="text-slate-600 text-sm leading-relaxed">
-                  Halaman web terpisah yang berisi 10 gambar kuratorial yang
-                  mengisi web dengan konsep gulir, lengkap dengan judul,
-                  deskripsi, dan halaman PDF katalog.
+                  Galeri karya seni kuratorial dalam bingkai museum lengkap
+                  dengan uraian makna estetika dan kajian multi-halaman.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => {
                     onSelectSubmenu('galeri-seni');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    scrollToTop();
                   }}
                   className="px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer"
                 >
                   <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Buka Halaman Galeri Seni (10 Gambar Gulir)</span>
+                  <span>Jelajahi Galeri Seni ({galeriArtworks.length} Karya)</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#D4AF37]" />
                 </button>
               </div>
             </div>
 
-            <div className="h-full rounded-2xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-xl transition-all duration-300 p-6 sm:p-7 flex flex-col justify-between gap-4 shadow-sm">
+            <div className="h-full rounded-2xl bg-white border border-slate-200/80 hover:border-[#D4AF37]/60 hover:shadow-xl transition-all duration-300 p-6 lg:p-7 flex flex-col justify-between gap-4 shadow-sm">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-serif font-bold uppercase tracking-[0.16em] text-[#0B1942]">
-                  <span>Halaman Fitur Khusus · STD-KW-PS</span>
+                  <span>Peta Emanasi · STD-KW-PS</span>
                   <span className="text-amber-800">
-                    Matriks &amp; 10 Sephirot
+                    Matriks &amp; {sephirotBlogs.length} Kajian
                   </span>
                 </div>
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#0B1942]">
-                  Peta Sephirot (Matriks &amp; Kebenaran Esoteris)
+                <h2 className="font-serif text-xl lg:text-2xl font-bold text-[#0B1942]">
+                  Peta Sephirot &amp; Kebenaran Esoteris
                 </h2>
                 <div className="tbi-gold-hairline w-20" />
                 <p className="text-slate-600 text-sm leading-relaxed">
-                  Memuat Apa Itu Matriks? (Gambar 1 &amp; Gambar 1), penjelasan
-                  isi dari 10 gambar Sephirot, Kebenaran Esoteris, serta
-                  halaman PDF untuk dibaca.
+                  Memuat telaah Apa Itu Matriks?, 10 simpul Sephirot dari Kether
+                  hingga Malkuth, serta sintesis Kebenaran Esoteris.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => {
                     onSelectSubmenu('peta-sephirot');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    scrollToTop();
                   }}
                   className="px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer"
                 >
                   <Network className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Buka Halaman Peta Sephirot</span>
+                  <span>Jelajahi Peta Sephirot ({sephirotBlogs.length} Kajian)</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#D4AF37]" />
                 </button>
               </div>
@@ -1881,296 +1845,43 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
         </div>
       </section>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
-        {/* BAGIAN 1: APA ITU KAPSUL WAKTU */}
-        {introDoc && (() => {
-          const introPages = getKapsulFeaturePagesList(introDoc);
-          const activeIntroCardPage = Math.min(
-            featureCardPageMap[introDoc.id] || 1,
-            Math.max(1, introPages.length)
-          );
-          const activeIntroText = introPages[activeIntroCardPage - 1] ?? introDoc.description;
-          const introTotalPdf = Math.max(1, introDoc.pdfTotalPages || 100);
-          return (
-        <section
-          id="section-apa-itu-kapsul-waktu"
-          className="scroll-mt-36 group rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 p-6 sm:p-10 space-y-8"
+      {/* Katalog Kartu Dokumen Kapsul Waktu & Codex 1–6 (Mobile 1-Col / Desktop 3-Col) */}
+      <section className="max-w-6xl mx-auto px-4 lg:px-8 py-12 lg:py-16 space-y-10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
+              <ScrollText className="w-4 h-4 text-[#D4AF37]" />
+              <span>Arsip &amp; Konseptual Blog</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#0B1942]">
+                Kapsul Waktu &amp; Codex 1–6
+              </span>
+            </div>
+            <h2 className="font-serif text-2xl lg:text-3xl font-bold text-[#0B1942] leading-tight">
+              Katalog Naskah Kapsul Waktu
+            </h2>
+            <p className="text-slate-600 text-sm lg:text-base max-w-prose">
+              Klik setiap kartu di bawah ini untuk membuka artikel arsip
+              lengkap beserta poin kunci dan halaman lanjutannya.
+            </p>
+          </div>
+          <span className="text-xs font-serif font-bold text-[#0B1942] bg-[#FBF9F5] border border-slate-200 px-3.5 py-2 rounded-xl self-start lg:self-auto">
+            {archiveFeatureCards.length} Naskah Tersedia
+          </span>
+        </div>
+
+        <div
+          id="kapsulFeatureGrid"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-stretch"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-5 relative rounded-2xl overflow-hidden min-h-[260px] bg-slate-100">
-              <ResilientImage
-                src={introDoc.image}
-                alt={introDoc.title}
-                fallbackLabel="Apa Itu Kapsul Waktu TBI"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/85 via-transparent to-transparent" />
-              <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                <span className="px-2.5 py-1 rounded-lg bg-[#0B1942]/92 border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold">
-                  Baca Kapsul Waktu · {introDoc.label}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/95 text-[#0B1942] text-[11px] font-bold">
-                  Halaman {getCurrentPdfPage(introDoc.id)} dari {introTotalPdf}
-                </span>
-              </div>
-              <div className="absolute bottom-4 left-4 right-4 text-xs text-white flex items-center justify-between">
-                <span className="font-serif font-bold text-[#D4AF37] uppercase tracking-wider">
-                  {introDoc.standardKey}
-                </span>
-                <span className="font-mono text-[11px]">
-                  {introDoc.pdfDocumentCode}
-                </span>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-4">
-              <p className="text-xs font-serif font-bold uppercase tracking-[0.2em] text-amber-800">
-                01 · {introDoc.standardKey} · Baca Kapsul Waktu
-              </p>
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#0B1942] leading-snug">
-                {introDoc.title}
-              </h2>
-              <div className="tbi-gold-hairline w-24" />
-              <p
-                className={`tbi-reading-prose text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line ${
-                  activeIntroCardPage === 1 ? 'tbi-editorial-dropcap' : ''
-                }`}
-              >
-                {activeIntroText}
-              </p>
-              <SanctumPaginationBar
-                compact
-                currentPage={activeIntroCardPage}
-                totalPages={introPages.length}
-                onPageChange={(nextPage) =>
-                  setFeatureCardPageMap((prev) => ({
-                    ...prev,
-                    [introDoc.id]: nextPage,
-                  }))
-                }
-              />
-              <ul className="space-y-2 pt-2">
-                {introDoc.keyPoints.map((pt, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed"
-                  >
-                    <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                    <span>{pt}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Fitur Baca Kapsul Waktu */}
-              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    id="btn-baca-kapsul-waktu"
-                    type="button"
-                    onClick={() => {
-                      setFeaturePdfPage(introDoc.id, 1, introTotalPdf);
-                      openFullPdfModal(introDoc, 1);
-                    }}
-                    className="px-5 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
-                  >
-                    <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-                    <span>Baca Kapsul Waktu</span>
-                    <span className="text-[11px] font-normal text-amber-200">
-                      (Halaman PDF · Halaman 1 dari {introTotalPdf})
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleFeatureRead(introDoc.id)}
-                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                      readFeatures[introDoc.id]
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>
-                      {readFeatures[introDoc.id] ? 'Telah Dibaca' : 'Wajib Dibaca'}
-                    </span>
-                  </button>
-                </div>
-
-                <span className="text-xs font-mono font-semibold text-slate-500">
-                  Baca Kapsul Waktu · Halaman {getCurrentPdfPage(introDoc.id)} dari{' '}
-                  {introTotalPdf}
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-          );
-        })()}
-
-        {/* BAGIAN 2: CODEX 1 HINGGA CODEX 6 KONSEPTUAL BLOG DALAM KAPSUL WAKTU */}
-        <section id="kapsulCodexConceptualBlogs" className="space-y-10">
-          <div className="space-y-10">
-            {codexDocs.map((doc) => {
-              const activePage = getCurrentPdfPage(doc.id);
-              const isRead = !!readFeatures[doc.id];
-              const docPages = getKapsulFeaturePagesList(doc);
-              const activeDocCardPage = Math.min(
-                featureCardPageMap[doc.id] || 1,
-                Math.max(1, docPages.length)
-              );
-              const activeDocText = docPages[activeDocCardPage - 1] ?? doc.description;
-              const docTotalPdf = Math.max(1, doc.pdfTotalPages || 100);
-
-              return (
-                <article
-                  key={doc.id}
-                  id={`section-${doc.id}`}
-                  className={`scroll-mt-36 group rounded-2xl bg-white border p-6 sm:p-8 space-y-6 shadow-sm hover:shadow-xl transition-all duration-300 ${
-                    activeSubmenu === doc.id
-                      ? 'border-[#0B1942] ring-2 ring-[#D4AF37]/30'
-                      : 'border-slate-200/80 hover:border-[#D4AF37]/60'
-                  }`}
-                >
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-                    <div className="lg:col-span-4 relative rounded-2xl overflow-hidden min-h-[240px] bg-slate-100">
-                      <ResilientImage
-                        src={doc.image}
-                        alt={doc.title}
-                        fallbackLabel={doc.label}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0B1942]/90 via-[#0B1942]/25 to-transparent" />
-                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#0B1942]/92 border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-serif font-bold">
-                          {doc.blogCategoryLabel || `Konseptual Blog · ${doc.label}`}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-white/95 text-[#0B1942] text-[11px] font-bold">
-                          Halaman {activePage} dari {docTotalPdf}
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs text-white">
-                        <span className="font-serif font-bold text-[#D4AF37]">
-                          {doc.label}
-                        </span>
-                        <span className="font-mono text-[11px]">
-                          {doc.pdfDocumentCode}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="lg:col-span-8 flex flex-col justify-center space-y-3.5">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="font-serif font-bold uppercase tracking-[0.16em] text-amber-800">
-                          {doc.blogCategoryLabel || `Konseptual Blog · ${doc.label}`}
-                        </span>
-                        {doc.blogAuthor && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-[#0B1942]">
-                              {doc.blogAuthor}
-                            </span>
-                          </>
-                        )}
-                        {doc.blogDate && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{doc.blogDate}</span>
-                          </>
-                        )}
-                        <span aria-hidden="true">·</span>
-                        <span className="font-bold text-[#0B1942]">
-                          Halaman PDF: Halaman {activePage} dari {docTotalPdf}
-                        </span>
-                      </div>
-
-                      <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#0B1942]">
-                        {doc.title}
-                      </h3>
-
-                      <div className="tbi-gold-hairline w-20" />
-
-                      <p
-                        className={`tbi-reading-prose text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line ${
-                          activeDocCardPage === 1 ? 'tbi-editorial-dropcap' : ''
-                        }`}
-                      >
-                        {activeDocText}
-                      </p>
-
-                      <SanctumPaginationBar
-                        compact
-                        currentPage={activeDocCardPage}
-                        totalPages={docPages.length}
-                        onPageChange={(nextPage) =>
-                          setFeatureCardPageMap((prev) => ({
-                            ...prev,
-                            [doc.id]: nextPage,
-                          }))
-                        }
-                      />
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 items-stretch">
-                        {doc.keyPoints.map((kp, idx) => (
-                          <div
-                            key={idx}
-                            className="h-full p-3.5 rounded-xl bg-[#FBF9F5] border border-slate-200/80 text-xs text-slate-700 leading-relaxed"
-                          >
-                            {kp}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Baris Tombol Utama: Baca Blog -> Buka Blog Halaman PDF Halaman 1 */}
-                      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFeaturePdfPage(doc.id, 1, docTotalPdf);
-                              openFullPdfModal(doc, 1);
-                            }}
-                            className="px-4 py-2.5 rounded-xl bg-[#0B1942] hover:bg-[#141888] border border-[#D4AF37]/40 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
-                          >
-                            <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-                            <span>Baca Blog</span>
-                            <span className="text-[11px] font-normal text-amber-200">
-                              (Halaman PDF · Halaman 1 dari {docTotalPdf})
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => toggleFeatureRead(doc.id)}
-                            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                              isRead
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-[#FBF9F5] border border-slate-200/80 text-slate-700 hover:border-[#D4AF37]/60'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>
-                              {isRead ? 'Telah Dibaca' : 'Wajib Dibaca'}
-                            </span>
-                          </button>
-                        </div>
-
-                        <span className="text-xs font-mono font-semibold text-slate-500">
-                          Halaman PDF · Halaman {activePage} dari {docTotalPdf}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      </div>
+          {archiveFeatureCards.map((doc) => renderFeatureEditorialCard(doc))}
+        </div>
+      </section>
 
       <BetaReadingJourneyBar
         currentView="kapsul-waktu"
         currentStepIndex={3}
-        currentStepTitle="Kapsul Waktu · Apa Itu Kapsul Waktu, Codex 1–6, Galeri Seni & Peta Sephirot"
+        currentStepTitle="Kapsul Waktu · Arsip Konseptual, Galeri Seni & Peta Sephirot"
         fontScale={fontScale}
         onChangeFontScale={onChangeFontScale}
         relatedItems={[
@@ -2180,11 +1891,11 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             onClick: () => onSelectSubmenu('apa-itu-kapsul-waktu'),
           },
           {
-            label: 'Galeri Seni (10 Karya)',
+            label: `Galeri Seni (${galeriArtworks.length} Karya)`,
             onClick: () => onSelectSubmenu('galeri-seni'),
           },
           {
-            label: 'Peta Sephirot',
+            label: `Peta Sephirot (${sephirotBlogs.length} Kajian)`,
             onClick: () => onSelectSubmenu('peta-sephirot'),
           },
         ]}
@@ -2205,8 +1916,6 @@ export const KapsulWaktuView: React.FC<KapsulWaktuViewProps> = ({
             : undefined
         }
       />
-
-      {renderFullPdfModal()}
     </main>
   );
 };

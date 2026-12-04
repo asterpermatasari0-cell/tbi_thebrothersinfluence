@@ -370,11 +370,11 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
             <MultiPageEditor
               textareaId="gd-item-p1"
               theme="amber"
-              label="Isi Halaman PDF Materi Konsep Blog (Multi-Halaman)"
+              label="Isi Halaman Kajian Materi Konsep Blog (Multi-Halaman)"
               pages={gdPages}
               onChange={setGdPages}
               rows={4}
-              placeholder="Tuliskan isi Halaman 1 dari 100 Materi Konsep Blog..."
+              placeholder="Tuliskan isi halaman kajian Materi Konsep Blog..."
             />
             <div className="flex items-center justify-end gap-2">
               {editGdId !== null && (
@@ -418,7 +418,8 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-mono font-bold text-amber-800">
-                      {item.code} · {item.author} · {getGoldenDawnItemPagesList(item).length} Hal
+                      {item.code} · {item.author} · Total Halaman Kajian:{' '}
+                      {getGoldenDawnItemPagesList(item).length}
                     </p>
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {item.title}
@@ -733,11 +734,11 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
             <MultiPageEditor
               textareaId="ee-blog-pages"
               theme="amber"
-              label="Halaman Konsep Blog Pilar Energi Emas"
+              label="Halaman Esai Kajian Pilar Energi Emas (Multi-Halaman)"
               pages={eeBlogPages}
               onChange={setEeBlogPages}
               rows={3}
-              placeholder="Isi Halaman 1 dari 100 Konsep Blog pilar ini..."
+              placeholder="Isi halaman kajian esai pilar Energi Emas ini..."
             />
             <div className="flex items-center justify-end gap-2">
               {editEnergiId && (
@@ -775,7 +776,8 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-amber-800">
-                    {pillar.orderLabel} · {pillar.code} · {getEnergiEmasPagesList(pillar).length} Hal
+                    {pillar.orderLabel} · {pillar.code} · Total Halaman Kajian:{' '}
+                    {getEnergiEmasPagesList(pillar).length}
                   </p>
                   <p className="text-xs font-bold text-slate-900 truncate">
                     {pillar.title}

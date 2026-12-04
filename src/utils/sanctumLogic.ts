@@ -1130,8 +1130,133 @@ export function getCodexVolumePagesList(vol: CodexVolume): string[] {
   return normalizePagesList(undefined, vol.summary);
 }
 
+export function getCodexVolumeReaderPages(vol: CodexVolume): CodexChapter[] {
+  const existingChapters = Array.isArray(vol.chapters) ? vol.chapters : [];
+  const explicitPages = normalizePagesList(vol.pages);
+
+  if (explicitPages.length > 0) {
+    return explicitPages.map((pageText, idx) => {
+      const existing = existingChapters[idx];
+      const paragraphs = pageText
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      return {
+        number:
+          existing?.number?.trim() ||
+          `Halaman ${String(idx + 1).padStart(2, '0')}`,
+        title: existing?.title?.trim() || `Halaman Lanjutan ${idx + 1}`,
+        readingTime: existing?.readingTime?.trim() || '8 menit baca',
+        paragraphs: paragraphs.length > 0 ? paragraphs : [pageText],
+      };
+    });
+  }
+
+  const normalizedChapters = existingChapters
+    .map((ch, idx) => ({
+      number:
+        ch.number?.trim() || `Halaman ${String(idx + 1).padStart(2, '0')}`,
+      title: ch.title?.trim() || `Bagian ${idx + 1}`,
+      readingTime: ch.readingTime?.trim() || '8 menit baca',
+      paragraphs: (ch.paragraphs || []).map((p) => p.trim()).filter(Boolean),
+    }))
+    .filter((ch) => ch.paragraphs.length > 0);
+
+  if (normalizedChapters.length > 0) {
+    return normalizedChapters;
+  }
+
+  const fallbackSummary =
+    typeof vol.summary === 'string' && vol.summary.trim()
+      ? vol.summary.trim()
+      : vol.title;
+
+  return [
+    {
+      number: 'Halaman 01',
+      title: vol.title,
+      readingTime: '5 menit baca',
+      paragraphs: [fallbackSummary],
+    },
+  ];
+}
+
+export function getCodexVolumeReaderState(
+  vol: CodexVolume,
+  requestedPage: number = 1
+): {
+  pages: CodexChapter[];
+  currentPage: number;
+  totalPages: number;
+  activeChapter: CodexChapter;
+  progressPercent: number;
+} {
+  const pages = getCodexVolumeReaderPages(vol);
+  const totalPages = Math.max(1, pages.length);
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeChapter = pages[currentPage - 1] || pages[0];
+  const progressPercent = Math.round((currentPage / totalPages) * 100);
+  return {
+    pages,
+    currentPage,
+    totalPages,
+    activeChapter,
+    progressPercent,
+  };
+}
+
 export function getCodexBlogPagesList(entry: CodexBlogEntry): string[] {
   return normalizePagesList(entry.pages, entry.content);
+}
+
+export function getCodexBlogExcerpt(entry: CodexBlogEntry): string {
+  const pages = getCodexBlogPagesList(entry);
+  const firstPage = pages[0] || entry.content || '';
+  const paragraphs = firstPage
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return paragraphs[0] || firstPage.trim();
+}
+
+export function getCodexBlogReaderState(
+  entry: CodexBlogEntry,
+  volumes: CodexVolume[],
+  requestedPage: number = 1
+): {
+  pages: string[];
+  currentPage: number;
+  totalPages: number;
+  activeContent: string;
+  paragraphs: string[];
+  orbitDomain: string;
+  accession: string;
+  parentVolumeId: CodexVolumeId | null;
+} {
+  const pages = getCodexBlogPagesList(entry);
+  const safePages = pages.length > 0 ? pages : [entry.content || entry.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeContent = safePages[currentPage - 1] || '';
+  const paragraphs = activeContent
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const parentVolume = volumes.find((v) => v.code === entry.codexCode) || null;
+  const orbitDomain = parentVolume?.orbitDomain || 'Kajian & Anotasi Codex';
+  const accession = parentVolume?.accession || entry.codexCode;
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: paragraphs.length > 0 ? paragraphs : [activeContent],
+    orbitDomain,
+    accession,
+    parentVolumeId: parentVolume ? parentVolume.id : null,
+  };
 }
 
 export function updateSectionPillar(
@@ -1768,63 +1893,63 @@ export const KAPSUL_WAKTU_SUBMENU: KapsulWaktuSubmenuItem[] = [
   {
     id: 'apa-itu-kapsul-waktu',
     label: 'Apa Itu Kapsul Waktu',
-    subtitle: 'Kunci Standardisasi Arsip Lintas Zaman & Halaman PDF',
+    subtitle: 'Kunci Standardisasi Arsip Lintas Zaman & Naskah Inti',
     standardKey: 'STD-KW-00',
     isSeparatePage: false,
   },
   {
     id: 'kw-codex-1',
     label: 'Codex 1',
-    subtitle: 'Konseptual Blog · Baca Blog (Halaman PDF Halaman 1 dari 100)',
+    subtitle: 'Konseptual Blog · Arsip & Kajian Multi-Halaman',
     standardKey: 'STD-KW-C1',
     isSeparatePage: false,
   },
   {
     id: 'kw-codex-2',
     label: 'Codex 2',
-    subtitle: 'Konseptual Blog · Baca Blog (Halaman PDF Halaman 1 dari 100)',
+    subtitle: 'Konseptual Blog · Arsip & Kajian Multi-Halaman',
     standardKey: 'STD-KW-C2',
     isSeparatePage: false,
   },
   {
     id: 'kw-codex-3',
     label: 'Codex 3',
-    subtitle: 'Konseptual Blog · Baca Blog (Halaman PDF Halaman 1 dari 100)',
+    subtitle: 'Konseptual Blog · Arsip & Kajian Multi-Halaman',
     standardKey: 'STD-KW-C3',
     isSeparatePage: false,
   },
   {
     id: 'kw-codex-4',
     label: 'Codex 4',
-    subtitle: 'Konseptual Blog · Baca Blog (Halaman PDF Halaman 1 dari 100)',
+    subtitle: 'Konseptual Blog · Arsip & Kajian Multi-Halaman',
     standardKey: 'STD-KW-C4',
     isSeparatePage: false,
   },
   {
     id: 'kw-codex-5',
     label: 'Codex 5',
-    subtitle: 'Konseptual Blog · Baca Blog (Halaman PDF Halaman 1 dari 100)',
+    subtitle: 'Konseptual Blog · Arsip & Kajian Multi-Halaman',
     standardKey: 'STD-KW-C5',
     isSeparatePage: false,
   },
   {
     id: 'kw-codex-6',
     label: 'Codex 6',
-    subtitle: 'Konseptual Blog · Baca Blog (Halaman PDF Halaman 1 dari 100)',
+    subtitle: 'Konseptual Blog · Arsip & Kajian Multi-Halaman',
     standardKey: 'STD-KW-C6',
     isSeparatePage: false,
   },
   {
     id: 'galeri-seni',
     label: 'Galeri Seni',
-    subtitle: 'Halaman Web Terpisah: 10 Gambar Konsep Gulir & Halaman PDF',
+    subtitle: 'Galeri Kuratorial: 10 Karya Visual & Uraian Multi-Halaman',
     standardKey: 'STD-KW-GS',
     isSeparatePage: true,
   },
   {
     id: 'peta-sephirot',
     label: 'Peta Sephirot',
-    subtitle: 'Apa Itu Matriks, 10 Gambar Sephirot, Kebenaran Esoteris & PDF',
+    subtitle: 'Apa Itu Matriks, 10 Simpul Sephirot & Kebenaran Esoteris',
     standardKey: 'STD-KW-PS',
     isSeparatePage: true,
   },
@@ -2841,6 +2966,111 @@ export function getSephirotBlogPdfPageContent(
   };
 }
 
+function splitEditorialParagraphs(text: string): string[] {
+  const cleaned = text.trim();
+  if (!cleaned) return [];
+  const parts = cleaned
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts : [cleaned];
+}
+
+export interface KapsulEditorialReaderState {
+  pages: string[];
+  currentPage: number;
+  totalPages: number;
+  activeContent: string;
+  paragraphs: string[];
+  excerpt: string;
+  hasDistinctLead: boolean;
+}
+
+export function getKapsulFeatureArticlePages(
+  doc: KapsulWaktuFeatureDoc
+): string[] {
+  return getKapsulFeaturePagesList(doc);
+}
+
+export function getKapsulFeatureReaderState(
+  doc: KapsulWaktuFeatureDoc,
+  requestedPage: number = 1
+): KapsulEditorialReaderState {
+  const pages = getKapsulFeatureArticlePages(doc);
+  const safePages = pages.length > 0 ? pages : [doc.description.trim() || doc.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeContent = safePages[currentPage - 1] || '';
+  const lead = doc.description.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    safePages[0].trim() !== lead &&
+    !safePages[0].includes(lead);
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    excerpt: splitEditorialParagraphs(lead || safePages[0])[0] || doc.subtitle,
+    hasDistinctLead,
+  };
+}
+
+export function getGaleriArtworkReaderState(
+  art: GaleriSeniArtwork,
+  requestedPage: number = 1
+): KapsulEditorialReaderState {
+  const pages = getGaleriPagesList(art);
+  const safePages = pages.length > 0 ? pages : [art.description.trim() || art.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeContent = safePages[currentPage - 1] || '';
+  const lead = art.description.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    safePages[0].trim() !== lead &&
+    !safePages[0].includes(lead);
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    excerpt: splitEditorialParagraphs(lead || safePages[0])[0] || art.medium,
+    hasDistinctLead,
+  };
+}
+
+export function getSephirotBlogReaderState(
+  blog: SephirotBlogEntry,
+  requestedPage: number = 1
+): KapsulEditorialReaderState {
+  const pages = getSephirotPagesList(blog);
+  const safePages = pages.length > 0 ? pages : [blog.summary.trim() || blog.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeContent = safePages[currentPage - 1] || '';
+  const lead = blog.summary.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    safePages[0].trim() !== lead &&
+    !safePages[0].includes(lead);
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    excerpt:
+      splitEditorialParagraphs(lead || safePages[0])[0] || blog.sephirotScope,
+    hasDistinctLead,
+  };
+}
+
 // ============================================================================
 // GOLDEN DAWN · SUBMENU & HALAMAN WEB TERPISAH
 // ============================================================================
@@ -3264,6 +3494,107 @@ export function getGoldenDawnBlogPdfPageContent(
   };
 }
 
+export interface GoldenDawnEditorialReaderState {
+  pages: string[];
+  currentPage: number;
+  totalPages: number;
+  activeContent: string;
+  paragraphs: string[];
+  excerpt: string;
+  hasDistinctLead: boolean;
+}
+
+export function getGoldenDawnItemReaderState(
+  item: GoldenDawnConceptBlogItem,
+  requestedPage: number = 1
+): GoldenDawnEditorialReaderState {
+  const pages = getGoldenDawnItemPagesList(item);
+  const safePages =
+    pages.length > 0 ? pages : [item.description.trim() || item.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(
+    Math.max(1, Math.floor(requestedPage || 1)),
+    totalPages
+  );
+  const activeContent = safePages[currentPage - 1] || '';
+  const lead = item.description.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    safePages[0].trim() !== lead &&
+    !safePages[0].includes(lead);
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    excerpt: splitEditorialParagraphs(lead || safePages[0])[0] || item.category,
+    hasDistinctLead,
+  };
+}
+
+export interface EnergiEmasEditorialReaderState {
+  pillarPages: string[];
+  pillarParagraphs: string[];
+  hasDistinctPillarLead: boolean;
+  essayPages: string[];
+  currentPage: number;
+  totalPages: number;
+  activeEssayContent: string;
+  essayParagraphs: string[];
+  hasDistinctEssayLead: boolean;
+  excerpt: string;
+}
+
+export function getEnergiEmasPillarReaderState(
+  pillar: GoldenDawnEnergiEmasPillar,
+  requestedPage: number = 1
+): EnergiEmasEditorialReaderState {
+  const rawPillarPages = getEnergiEmasPagesList(pillar);
+  const pillarPages =
+    rawPillarPages.length > 0
+      ? rawPillarPages
+      : [pillar.description.trim() || pillar.title];
+  const pillarLead = pillar.description.trim();
+  const hasDistinctPillarLead =
+    Boolean(pillarLead) &&
+    pillarPages[0].trim() !== pillarLead &&
+    !pillarPages[0].includes(pillarLead);
+  const pillarParagraphs = pillarPages.flatMap(splitEditorialParagraphs);
+
+  const rawEssayPages = getGoldenDawnItemPagesList(pillar.blogItem);
+  const essayPages =
+    rawEssayPages.length > 0
+      ? rawEssayPages
+      : [pillar.blogItem.description.trim() || pillar.blogItem.title];
+  const totalPages = essayPages.length;
+  const currentPage = Math.min(
+    Math.max(1, Math.floor(requestedPage || 1)),
+    totalPages
+  );
+  const activeEssayContent = essayPages[currentPage - 1] || '';
+  const essayLead = pillar.blogItem.description.trim();
+  const hasDistinctEssayLead =
+    Boolean(essayLead) &&
+    essayPages[0].trim() !== essayLead &&
+    !essayPages[0].includes(essayLead);
+
+  return {
+    pillarPages,
+    pillarParagraphs,
+    hasDistinctPillarLead,
+    essayPages,
+    currentPage,
+    totalPages,
+    activeEssayContent,
+    essayParagraphs: splitEditorialParagraphs(activeEssayContent),
+    hasDistinctEssayLead,
+    excerpt:
+      splitEditorialParagraphs(pillarLead || pillarPages[0])[0] || pillar.subtitle,
+  };
+}
+
 // ============================================================================
 // DONATUR ABADI (ETERNAL DONORS) · SUBMENU & HALAMAN WEB TERPISAH
 // ============================================================================
@@ -3635,6 +3966,94 @@ export function getDonaturManuscriptPdfPageContent(
     heading: `Halaman PDF ${currentPage} dari ${totalPages} · Transkrip Arsip ${entry.accessionCode}`,
     body: `Pada Halaman PDF ${currentPage} dari ${totalPages} dalam naskah "${entry.manuscriptTitle}" yang dihibahkan oleh ${entry.donorName}, dewan kurator menyajikan salinan folio, catatan perbandingan filologis, dan pengawasan konservasi abadi di Sanctum The Brothers Influence.`,
     footnote: `Riwayat Naskah Donatur Abadi · Kode: ${entry.accessionCode} · Donatur: ${entry.donorName} · Halaman ${currentPage} dari ${totalPages}`,
+  };
+}
+
+export interface EndowmentDonorEditorialReaderState {
+  pages: string[];
+  currentPage: number;
+  totalPages: number;
+  activeContent: string;
+  paragraphs: string[];
+  hasDistinctLead: boolean;
+  excerpt: string;
+}
+
+export function getEndowmentDonorReaderState(
+  donor: EternalEndowmentDonor,
+  requestedPage: number = 1
+): EndowmentDonorEditorialReaderState {
+  const rawPages = getEndowmentDonorPagesList(donor);
+  const pages =
+    rawPages.length > 0
+      ? rawPages
+      : [donor.biography.trim() || donor.legacyContribution || donor.name];
+  const totalPages = pages.length;
+  const currentPage = Math.min(
+    Math.max(1, Math.floor(requestedPage || 1)),
+    totalPages
+  );
+  const activeContent = pages[currentPage - 1] || '';
+  const lead = donor.biography.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    pages[0].trim() !== lead &&
+    !pages[0].includes(lead);
+
+  return {
+    pages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    hasDistinctLead,
+    excerpt:
+      splitEditorialParagraphs(lead || pages[0])[0] ||
+      donor.legacyContribution ||
+      donor.motto,
+  };
+}
+
+export interface ManuscriptEditorialReaderState {
+  pages: string[];
+  currentPage: number;
+  totalPages: number;
+  activeContent: string;
+  paragraphs: string[];
+  hasDistinctLead: boolean;
+  excerpt: string;
+}
+
+export function getManuscriptDonorReaderState(
+  entry: ManuscriptDonorEntry,
+  requestedPage: number = 1
+): ManuscriptEditorialReaderState {
+  const rawPages = getManuscriptDonorPagesList(entry);
+  const pages =
+    rawPages.length > 0
+      ? rawPages
+      : [entry.provenanceSummary.trim() || entry.manuscriptTitle];
+  const totalPages = pages.length;
+  const currentPage = Math.min(
+    Math.max(1, Math.floor(requestedPage || 1)),
+    totalPages
+  );
+  const activeContent = pages[currentPage - 1] || '';
+  const lead = entry.provenanceSummary.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    pages[0].trim() !== lead &&
+    !pages[0].includes(lead);
+
+  return {
+    pages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    hasDistinctLead,
+    excerpt:
+      splitEditorialParagraphs(lead || pages[0])[0] || entry.conditionStatus,
   };
 }
 
@@ -5568,7 +5987,7 @@ export const FOUNDER_CONTENT_SUBMENU_ITEMS: {
     key: 'golden-dawn-item',
     label: 'Konsep Blog Golden Dawn',
     moduleName: 'Golden Dawn',
-    description: 'Materi Gambar, Judul, Deskripsi & PDF Golden Dawn',
+    description: 'Materi Gambar, Judul, Deskripsi & Artikel Golden Dawn',
     targetAdminTab: 'golden-dawn',
   },
   {
@@ -5596,7 +6015,7 @@ export const FOUNDER_CONTENT_SUBMENU_ITEMS: {
     key: 'donatur-naskah',
     label: 'Arsip Donatur Naskah',
     moduleName: 'Donatur Abadi',
-    description: 'Riwayat hibah manuskrip klasik & pembaca PDF',
+    description: 'Riwayat hibah manuskrip klasik & telaah multi-halaman',
     targetAdminTab: 'donatur',
   },
 ];
