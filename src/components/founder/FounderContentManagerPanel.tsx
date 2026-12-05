@@ -28,8 +28,10 @@ import {
   SephirotBlogEntry,
   getOnlineBlogArticlePages,
   getVisibleGoldenDawnVideoEpisodes,
+  ReorderDirection,
 } from '../../utils/sanctumLogic';
 import { MultiPageEditor } from './MultiPageEditor';
+import { ReorderOrderControls } from './ReorderOrderControls';
 
 interface FounderContentManagerPanelProps {
   onlineBlogs: OnlineBlog[];
@@ -54,6 +56,7 @@ interface FounderContentManagerPanelProps {
     nextPages?: string[];
   }) => void;
   onDeleteBlog: (id: number) => void;
+  onReorderOnlineBlog: (blogId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertLibraryBook: (payload: {
     editId?: number | null;
     title: string;
@@ -62,6 +65,7 @@ interface FounderContentManagerPanelProps {
     year: string;
   }) => void;
   onDeleteLibraryBook: (id: number) => void;
+  onReorderLibraryBook: (bookId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertCodexBlog: (payload: {
     editId?: number | null;
     codexCode: string;
@@ -72,6 +76,7 @@ interface FounderContentManagerPanelProps {
     pages?: string[];
   }) => void;
   onDeleteCodexBlog: (id: number) => void;
+  onReorderCodexBlog: (entryId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertKapsulFeature: (payload: {
     editId?: string | null;
     label: string;
@@ -88,6 +93,7 @@ interface FounderContentManagerPanelProps {
     isConceptualBlog?: boolean;
   }) => void;
   onDeleteKapsulFeature: (id: string) => void;
+  onReorderKapsulFeature: (featureId: string, direction: ReorderDirection, visibleIds?: string[]) => void;
   onUpsertGaleriArtwork: (payload: {
     editId?: number | null;
     title: string;
@@ -100,6 +106,7 @@ interface FounderContentManagerPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteGaleriArtwork: (id: number) => void;
+  onReorderGaleriArtwork: (artId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertSephirotBlog: (payload: {
     editId?: number | null;
     code: string;
@@ -114,6 +121,7 @@ interface FounderContentManagerPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteSephirotBlog: (id: number) => void;
+  onReorderSephirotBlog: (blogId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertGoldenDawnItem: (payload: {
     editId?: number | null;
     code: string;
@@ -126,6 +134,7 @@ interface FounderContentManagerPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteGoldenDawnItem: (id: number) => void;
+  onReorderGoldenDawnItem: (itemId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertVideoItem: (payload: {
     episodeNumber?: number | null;
     title: string;
@@ -137,6 +146,11 @@ interface FounderContentManagerPanelProps {
     keyTakeaways: string[];
   }) => void;
   onDeleteVideoEpisode: (ep: number) => void;
+  onReorderVideoEpisode: (
+    episodeNumber: number,
+    direction: ReorderDirection,
+    visibleEpisodeNumbers?: number[]
+  ) => void;
   onUpsertEnergiEmasPillar: (payload: {
     editId?: string | null;
     title: string;
@@ -151,6 +165,7 @@ interface FounderContentManagerPanelProps {
     blogPages?: string[];
   }) => void;
   onDeleteEnergiEmasPillar: (id: string) => void;
+  onReorderEnergiEmasPillar: (pillarId: string, direction: ReorderDirection, visibleIds?: string[]) => void;
   onUpsertEndowmentDonor: (payload: {
     editId?: number | null;
     name: string;
@@ -166,6 +181,7 @@ interface FounderContentManagerPanelProps {
     portrait: string;
   }) => void;
   onDeleteEndowmentDonor: (id: number) => void;
+  onReorderEndowmentDonor: (donorId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertManuscriptDonor: (payload: {
     editId?: number | null;
     manuscriptTitle: string;
@@ -181,6 +197,7 @@ interface FounderContentManagerPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteManuscriptDonor: (id: number) => void;
+  onReorderManuscriptDonor: (msId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onOpenModuleTab: (tab: FounderAdminTab) => void;
 }
 
@@ -425,9 +442,11 @@ export const FounderContentManagerPanel: React.FC<
 
   type UnifiedItemRow = {
     idKey: string;
+    rawId: string | number;
     title: string;
     meta: string;
     onDelete: () => void;
+    onReorder: (direction: ReorderDirection, visibleIds: Array<string | number>) => void;
   };
 
   const getActiveItemsList = (): UnifiedItemRow[] => {
@@ -440,9 +459,12 @@ export const FounderContentManagerPanel: React.FC<
           .filter((b) => (b.program ?? 'online') === 'online')
           .map((b) => ({
             idKey: `bo-${b.id}`,
+            rawId: b.id,
             title: b.title,
             meta: `${b.author} · ${b.date} · ${getOnlineBlogArticlePages(b).length} Halaman Artikel`,
             onDelete: () => props.onDeleteBlog(b.id),
+            onReorder: (dir, vis) =>
+              props.onReorderOnlineBlog(b.id, dir, vis as number[]),
           }));
         break;
       case 'blog-kesadaran':
@@ -450,89 +472,122 @@ export const FounderContentManagerPanel: React.FC<
           .filter((b) => b.program === 'kesadaran')
           .map((b) => ({
             idKey: `bk-${b.id}`,
+            rawId: b.id,
             title: b.title,
             meta: `${b.author} · ${b.date} · ${getOnlineBlogArticlePages(b).length} Halaman Artikel`,
             onDelete: () => props.onDeleteBlog(b.id),
+            onReorder: (dir, vis) =>
+              props.onReorderOnlineBlog(b.id, dir, vis as number[]),
           }));
         break;
       case 'katalog-buku':
         rows = props.libraryBooks.map((b) => ({
           idKey: `book-${b.id}`,
+          rawId: b.id,
           title: b.title,
           meta: `${b.accession} · ${b.author} · ${b.category}`,
           onDelete: () => props.onDeleteLibraryBook(b.id),
+          onReorder: (dir, vis) =>
+            props.onReorderLibraryBook(b.id, dir, vis as number[]),
         }));
         break;
       case 'codex-blog':
         rows = props.codexBlogs.map((b) => ({
           idKey: `cb-${b.id}`,
+          rawId: b.id,
           title: b.title,
           meta: `${b.codexCode} · ${b.author} · ${b.date}`,
           onDelete: () => props.onDeleteCodexBlog(b.id),
+          onReorder: (dir, vis) =>
+            props.onReorderCodexBlog(b.id, dir, vis as number[]),
         }));
         break;
       case 'kapsul-fitur':
         rows = props.kapsulFeatures.map((f) => ({
           idKey: `kf-${f.id}`,
+          rawId: f.id,
           title: `${f.label}: ${f.title}`,
           meta: `${f.standardKey} · ${f.pdfDocumentCode}`,
           onDelete: () => props.onDeleteKapsulFeature(f.id),
+          onReorder: (dir, vis) =>
+            props.onReorderKapsulFeature(f.id, dir, vis as string[]),
         }));
         break;
       case 'galeri-seni':
         rows = props.galeriArtworks.map((g) => ({
           idKey: `gs-${g.id}`,
+          rawId: g.id,
           title: g.title,
           meta: `${g.blogNumberLabel} · ${g.archiveCode} · ${g.author}`,
           onDelete: () => props.onDeleteGaleriArtwork(g.id),
+          onReorder: (dir, vis) =>
+            props.onReorderGaleriArtwork(g.id, dir, vis as number[]),
         }));
         break;
       case 'peta-sephirot':
         rows = props.sephirotBlogs.map((s) => ({
           idKey: `sep-${s.id}`,
+          rawId: s.id,
           title: s.title,
           meta: `${s.blogNumberLabel} · ${s.code} · ${s.sephirotScope}`,
           onDelete: () => props.onDeleteSephirotBlog(s.id),
+          onReorder: (dir, vis) =>
+            props.onReorderSephirotBlog(s.id, dir, vis as number[]),
         }));
         break;
       case 'golden-dawn-item':
         rows = props.goldenDawnItems.map((gd) => ({
           idKey: `gd-${gd.id}`,
+          rawId: gd.id,
           title: gd.title,
           meta: `${gd.code} · ${gd.category} · ${gd.author}`,
           onDelete: () => props.onDeleteGoldenDawnItem(gd.id),
+          onReorder: (dir, vis) =>
+            props.onReorderGoldenDawnItem(gd.id, dir, vis as number[]),
         }));
         break;
       case 'golden-dawn-video':
         rows = getVisibleGoldenDawnVideoEpisodes(props.videoRegistry).map((v) => ({
           idKey: `gdv-${v.episodeNumber}`,
+          rawId: v.episodeNumber,
           title: v.title,
           meta: `Episode #${v.episodeNumber} · ${v.duration} · ${v.category}`,
           onDelete: () => props.onDeleteVideoEpisode(v.episodeNumber),
+          onReorder: (dir, vis) =>
+            props.onReorderVideoEpisode(v.episodeNumber, dir, vis as number[]),
         }));
         break;
       case 'energi-emas':
         rows = props.energiEmasPillars.map((ee) => ({
           idKey: `ee-${ee.id}`,
+          rawId: ee.id,
           title: ee.title,
           meta: `${ee.code} · ${ee.orderLabel} · ${ee.subtitle}`,
           onDelete: () => props.onDeleteEnergiEmasPillar(ee.id),
+          onReorder: (dir, vis) =>
+            props.onReorderEnergiEmasPillar(ee.id, dir, vis as string[]),
         }));
         break;
       case 'donatur-profil':
         rows = props.endowmentDonors.map((d) => ({
           idKey: `dp-${d.id}`,
+          rawId: d.id,
           title: d.name,
           meta: `${d.code} · ${d.endowmentFund} · ${d.tier}`,
           onDelete: () => props.onDeleteEndowmentDonor(d.id),
+          onReorder: (dir, vis) =>
+            props.onReorderEndowmentDonor(d.id, dir, vis as number[]),
         }));
         break;
       case 'donatur-naskah':
         rows = props.manuscriptDonors.map((m) => ({
           idKey: `dn-${m.id}`,
+          rawId: m.id,
           title: m.manuscriptTitle,
           meta: `${m.accessionCode} · Donatur: ${m.donorName}`,
           onDelete: () => props.onDeleteManuscriptDonor(m.id),
+          onReorder: (dir, vis) =>
+            props.onReorderManuscriptDonor(m.id, dir, vis as number[]),
         }));
         break;
     }
@@ -545,6 +600,7 @@ export const FounderContentManagerPanel: React.FC<
   };
 
   const activeRows = getActiveItemsList();
+  const visibleRawIds = activeRows.map((r) => r.rawId);
 
   return (
     <div className="space-y-6">
@@ -775,10 +831,10 @@ export const FounderContentManagerPanel: React.FC<
               </div>
             ) : (
               <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
-                {activeRows.map((row) => (
+                {activeRows.map((row, idx) => (
                   <div
                     key={row.idKey}
-                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-950 leading-snug break-words">
@@ -788,15 +844,24 @@ export const FounderContentManagerPanel: React.FC<
                         {row.meta}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={row.onDelete}
-                      aria-label={`Hapus konten ${row.title}`}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 hover:border-red-400 text-red-700 text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Hapus</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <ReorderOrderControls
+                        itemLabel={row.title}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx < activeRows.length - 1}
+                        onMoveUp={() => row.onReorder('up', visibleRawIds)}
+                        onMoveDown={() => row.onReorder('down', visibleRawIds)}
+                      />
+                      <button
+                        type="button"
+                        onClick={row.onDelete}
+                        aria-label={`Hapus konten ${row.title}`}
+                        className="min-h-[38px] lg:min-h-[34px] px-3.5 py-2 lg:py-1.5 rounded-xl bg-white border border-red-200 hover:bg-red-50 hover:border-red-400 text-red-700 text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

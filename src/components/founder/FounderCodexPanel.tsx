@@ -7,9 +7,11 @@ import {
   CodexVolumeId,
   getCodexBlogPagesList,
   getCodexVolumePagesList,
+  ReorderDirection,
 } from '../../utils/sanctumLogic';
 import { ResilientImage } from '../ResilientImage';
 import { MultiPageEditor } from './MultiPageEditor';
+import { ReorderOrderControls } from './ReorderOrderControls';
 
 interface FounderCodexPanelProps {
   codexVolumes: CodexVolume[];
@@ -39,6 +41,8 @@ interface FounderCodexPanelProps {
     pages?: string[];
   }) => void;
   onDeleteCodexBlog: (id: number) => void;
+  onReorderCodexVolume: (volumeId: CodexVolumeId, direction: ReorderDirection) => void;
+  onReorderCodexBlog: (entryId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onOpenPublicCodex: (sectionId: CodexVolumeId | 'rak-blog-codex') => void;
 }
 
@@ -55,8 +59,10 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
   codexVolumes,
   codexBlogs,
   onUpdateCodexVolume,
+  onReorderCodexVolume,
   onUpsertCodexBlog,
   onDeleteCodexBlog,
+  onReorderCodexBlog,
   onOpenPublicCodex,
 }) => {
   const [selectedVolId, setSelectedVolId] = useState<CodexVolumeId>('codex-01');
@@ -173,7 +179,7 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
           {codexVolumes.map((vol) => (
             <button
               key={vol.id}
@@ -188,6 +194,54 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
               {vol.code}
             </button>
           ))}
+        </div>
+
+        {/* Pengatur Urutan Tampil Volume Orbit Codex (Publik/Member) */}
+        <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-serif font-bold uppercase tracking-wider text-[#0B1942]">
+              Urutan Tampil Volume Orbit Codex ({codexVolumes.length} Volume)
+            </p>
+            <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-[#D4AF37]/40 px-2 py-0.5 rounded">
+              Geser ^ / v
+            </span>
+          </div>
+          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            {codexVolumes.map((vol, idx) => (
+              <div
+                key={`order-${vol.id}`}
+                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 transition ${
+                  selectedVolId === vol.id
+                    ? 'bg-white border-[#5B21B6]/50 shadow-2xs'
+                    : 'bg-white/80 border-slate-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedVolId(vol.id)}
+                  className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                >
+                  <span className="w-5 h-5 rounded-md bg-[#0B1942] text-[#D4AF37] text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="text-xs font-serif font-bold text-[#141888] shrink-0">
+                    {vol.code}
+                  </span>
+                  <span className="text-xs text-slate-700 truncate">
+                    — {vol.title}
+                  </span>
+                </button>
+                <ReorderOrderControls
+                  compact
+                  itemLabel={`${vol.code} ${vol.title}`}
+                  canMoveUp={idx > 0}
+                  canMoveDown={idx < codexVolumes.length - 1}
+                  onMoveUp={() => onReorderCodexVolume(vol.id, 'up')}
+                  onMoveDown={() => onReorderCodexVolume(vol.id, 'down')}
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         <form onSubmit={handleSaveVolume} className="space-y-4">
@@ -492,10 +546,10 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Daftar Anotasi Rak Blog Codex ({codexBlogs.length})
           </p>
-          {codexBlogs.map((entry) => (
+          {codexBlogs.map((entry, idx) => (
             <div
               key={entry.id}
-              className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-200">
@@ -516,6 +570,13 @@ export const FounderCodexPanel: React.FC<FounderCodexPanelProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
+                <ReorderOrderControls
+                  itemLabel={entry.title}
+                  canMoveUp={idx > 0}
+                  canMoveDown={idx < codexBlogs.length - 1}
+                  onMoveUp={() => onReorderCodexBlog(entry.id, 'up')}
+                  onMoveDown={() => onReorderCodexBlog(entry.id, 'down')}
+                />
                 <button
                   type="button"
                   onClick={() => handleStartEditBlog(entry)}

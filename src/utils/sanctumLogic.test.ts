@@ -45,6 +45,12 @@ import {
   getKapsulFeatureReaderState,
   getGaleriArtworkReaderState,
   getSephirotBlogReaderState,
+  DEFAULT_WEB_REFLEKSI_ARTICLES,
+  DEFAULT_HEALING_SANCTUM_ITEMS,
+  getWebRefleksiReaderState,
+  getHealingSanctumReaderState,
+  upsertWebRefleksiArticle,
+  deleteWebRefleksiArticleById,
   GOLDEN_DAWN_SUBMENU,
   GOLDEN_DAWN_ITEMS,
   GOLDEN_DAWN_ENERGI_EMAS,
@@ -115,6 +121,10 @@ import {
   getEnergiEmasPagesList,
   getEndowmentDonorPagesList,
   getManuscriptDonorPagesList,
+  moveArrayItem,
+  moveMatchingArrayItem,
+  getNormalizedGoldenDawnEpisodeOrder,
+  reorderGoldenDawnVideoEpisode,
 } from './sanctumLogic';
 
 test('updateSectionPillar updates valid section and all 4 Beranda pillars have image, title, and desc', () => {
@@ -367,13 +377,14 @@ test('Orbit Codex submenu, front sections, 6 dedicated volumes, and Rak Blog Cod
   }
 });
 
-test('Kapsul Waktu (Kunci Standardisasi) submenu, 10 Galeri Seni scroll images, Peta Sephirot 10 images, and PDF reader', () => {
-  assert.equal(KAPSUL_WAKTU_SUBMENU.length, 9);
+test('Kapsul Waktu submenu, Galeri Seni, Peta Sephirot, Web Refleksi TBI, and PDF reader', () => {
+  assert.equal(KAPSUL_WAKTU_SUBMENU.length, 10);
   assert.equal(KAPSUL_WAKTU_SUBMENU[0].label, 'Apa Itu Kapsul Waktu');
   assert.equal(KAPSUL_WAKTU_SUBMENU[1].label, 'Codex 1');
   assert.equal(KAPSUL_WAKTU_SUBMENU[6].label, 'Codex 6');
   assert.equal(KAPSUL_WAKTU_SUBMENU[7].label, 'Galeri Seni');
   assert.equal(KAPSUL_WAKTU_SUBMENU[8].label, 'Peta Sephirot');
+  assert.equal(KAPSUL_WAKTU_SUBMENU[9].label, 'Web Refleksi TBI');
 
   assert.equal(KAPSUL_WAKTU_FEATURES.length, 9);
   assert.equal(GALERI_SENI_ARTWORKS.length, 10);
@@ -1501,6 +1512,125 @@ test('Donatur Abadi & Manuskrip editorial reader helpers resolve multi-page biog
     'Anotasi akhir.',
   ]);
 });
+
+test('Material order helpers (moveArrayItem, moveMatchingArrayItem, and GoldenDawnVideoRegistry ordering) clamp bounds, swap adjacent items cleanly, and preserve custom order', () => {
+  // 1. moveArrayItem boundary clamping & adjacent swap
+  const items = ['A', 'B', 'C'];
+  assert.deepEqual(moveArrayItem(items, 0, 'up'), ['A', 'B', 'C']);
+  assert.deepEqual(moveArrayItem(items, 2, 'down'), ['A', 'B', 'C']);
+  assert.deepEqual(moveArrayItem(items, 1, 'up'), ['B', 'A', 'C']);
+  assert.deepEqual(moveArrayItem(items, 0, 'down'), ['B', 'A', 'C']);
+  assert.deepEqual(items, ['A', 'B', 'C']); // non-mutating
+
+  // 2. moveMatchingArrayItem swaps adjacent matches within a filtered group (e.g. online vs kesadaran blogs)
+  const mixedBlogs = [
+    { id: 1, program: 'online', title: 'Online 1' },
+    { id: 2, program: 'kesadaran', title: 'Kesadaran 1' },
+    { id: 3, program: 'online', title: 'Online 2' },
+    { id: 4, program: 'kesadaran', title: 'Kesadaran 2' },
+  ];
+  const movedOnlineUp = moveMatchingArrayItem(
+    mixedBlogs,
+    (b) => b.id === 3,
+    'up',
+    (b) => b.program === 'online'
+  );
+  assert.deepEqual(
+    movedOnlineUp.map((b) => b.id),
+    [3, 2, 1, 4]
+  );
+  // Attempting to move top online item further up is a no-op
+  const clampedOnlineTop = moveMatchingArrayItem(
+    movedOnlineUp,
+    (b) => b.id === 3,
+    'up',
+    (b) => b.program === 'online'
+  );
+  assert.deepEqual(
+    clampedOnlineTop.map((b) => b.id),
+    [3, 2, 1, 4]
+  );
+
+  // 3. GoldenDawnVideoRegistry custom ordering & persistence across add/delete
+  const defaultOrder = getNormalizedGoldenDawnEpisodeOrder(
+    DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY
+  );
+  assert.equal(defaultOrder[0], 1);
+  assert.equal(defaultOrder[1], 2);
+  assert.equal(defaultOrder.length, 100);
+
+  // Move Episode 2 up -> [2, 1, 3, ...]
+  const movedEp2 = reorderGoldenDawnVideoEpisode(
+    DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY,
+    2,
+    'up'
+  );
+  const visibleMoved = getVisibleGoldenDawnVideoEpisodes(movedEp2);
+  assert.equal(visibleMoved[0].episodeNumber, 2);
+  assert.equal(visibleMoved[1].episodeNumber, 1);
+  assert.equal(visibleMoved[2].episodeNumber, 3);
+
+  // Move Episode 1 up (already #2 -> moves to #1, restoring [1, 2, 3])
+  // First verify clamping at index 0
+  const clampedEp2 = reorderGoldenDawnVideoEpisode(movedEp2, 2, 'up');
+  assert.deepEqual(
+    getNormalizedGoldenDawnEpisodeOrder(clampedEp2).slice(0, 3),
+    [2, 1, 3]
+  );
+
+  // Adding Episode 101 and deleting Episode 1 preserves [2, 3, ...] order
+  const with101 = upsertGoldenDawnVideoItem(movedEp2, {
+    title: 'Episode Tambahan 101',
+    description: 'Catatan 101.',
+    duration: '12:00',
+    category: 'Seri Tambahan',
+    thumbnail: GOLDEN_DAWN_ITEMS[0].image,
+    keyTakeaways: ['Poin'],
+  });
+  assert.equal(with101.ok, true);
+  if (with101.ok) {
+    const afterDel1 = deleteGoldenDawnVideoEpisode(with101.registry, 1);
+    const vis = getVisibleGoldenDawnVideoEpisodes(afterDel1);
+    assert.equal(vis[0].episodeNumber, 2);
+    assert.equal(vis[1].episodeNumber, 3);
+    assert.equal(vis[vis.length - 1].episodeNumber, 101);
+    assert.equal(vis.length, 100);
+  }
+});
+
+test('Web Refleksi & Healing Sanctuary readers and CRUD helpers', () => {
+  const art = DEFAULT_WEB_REFLEKSI_ARTICLES[0];
+  const state = getWebRefleksiReaderState(art, 1);
+  assert.equal(state.totalPages, 3);
+  assert.equal(state.currentPage, 1);
+
+  const heal = DEFAULT_HEALING_SANCTUM_ITEMS[0];
+  const healState = getHealingSanctumReaderState(heal, 1);
+  assert.equal(healState.totalPages, 3);
+  assert.equal(healState.currentPage, 1);
+
+  const res = upsertWebRefleksiArticle(
+    DEFAULT_WEB_REFLEKSI_ARTICLES,
+    {
+      code: 'REF-NEW',
+      title: 'Artikel Baru Refleksi',
+      subtitle: 'Sub',
+      author: 'Pendiri',
+      image: 'img',
+      summary: 'Ringkasan baru.',
+      pages: ['Hal 1', 'Hal 2'],
+    },
+    '5 Juli 2026',
+    999
+  );
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.articles.length, DEFAULT_WEB_REFLEKSI_ARTICLES.length + 1);
+    const deleted = deleteWebRefleksiArticleById(res.articles, 999);
+    assert.equal(deleted.length, DEFAULT_WEB_REFLEKSI_ARTICLES.length);
+  }
+});
+
 
 
 

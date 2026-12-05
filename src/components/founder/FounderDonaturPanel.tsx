@@ -8,6 +8,7 @@ import {
   Send,
   Save,
   ExternalLink,
+  Library,
 } from 'lucide-react';
 import {
   ASSET_IMAGES,
@@ -15,16 +16,20 @@ import {
   DonaturAbadiSubmenuId,
   DonorEndowmentTier,
   EternalEndowmentDonor,
+  LibraryBook,
   ManuscriptArchiveCategory,
   ManuscriptDonorEntry,
+  ReorderDirection,
   getEndowmentDonorPagesList,
   getManuscriptDonorPagesList,
 } from '../../utils/sanctumLogic';
 import { MultiPageEditor } from './MultiPageEditor';
+import { ReorderOrderControls } from './ReorderOrderControls';
 
 interface FounderDonaturPanelProps {
   endowmentDonors: EternalEndowmentDonor[];
   manuscriptDonors: ManuscriptDonorEntry[];
+  libraryBooks?: LibraryBook[];
   closingTribute: ClosingTributeData;
   onUpsertEndowmentDonor: (payload: {
     editId?: number | null;
@@ -41,6 +46,7 @@ interface FounderDonaturPanelProps {
     portrait: string;
   }) => void;
   onDeleteEndowmentDonor: (id: number) => void;
+  onReorderEndowmentDonor: (donorId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertManuscriptDonor: (payload: {
     editId?: number | null;
     manuscriptTitle: string;
@@ -56,6 +62,17 @@ interface FounderDonaturPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteManuscriptDonor: (id: number) => void;
+  onReorderManuscriptDonor: (msId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
+  onUpsertLibraryBook?: (payload: {
+    editId?: number | null;
+    title: string;
+    author: string;
+    category: string;
+    year: string;
+    accession?: string;
+  }) => void;
+  onDeleteLibraryBook?: (id: number) => void;
+  onReorderLibraryBook?: (bookId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpdateClosingTribute: (patch: Partial<ClosingTributeData>) => void;
   onOpenPublicDonatur: (submenuId: DonaturAbadiSubmenuId) => void;
 }
@@ -76,15 +93,26 @@ const MS_CATEGORIES: ManuscriptArchiveCategory[] = [
 export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
   endowmentDonors,
   manuscriptDonors,
+  libraryBooks = [],
   closingTribute,
   onUpsertEndowmentDonor,
   onDeleteEndowmentDonor,
+  onReorderEndowmentDonor,
   onUpsertManuscriptDonor,
   onDeleteManuscriptDonor,
+  onReorderManuscriptDonor,
+  onUpsertLibraryBook,
+  onDeleteLibraryBook,
+  onReorderLibraryBook,
   onUpdateClosingTribute,
   onOpenPublicDonatur,
 }) => {
-  const [subTab, setSubTab] = useState<'profil' | 'naskah' | 'penutup'>('profil');
+  const [subTab, setSubTab] = useState<'profil' | 'naskah' | 'katalog' | 'penutup'>('profil');
+  const [editBookId, setEditBookId] = useState<number | null>(null);
+  const [bookTitle, setBookTitle] = useState('');
+  const [bookAuthor, setBookAuthor] = useState('');
+  const [bookCategory, setBookCategory] = useState('Filsafat & Kesadaran');
+  const [bookYear, setBookYear] = useState('2026');
 
   // 1. Profil Donatur state
   const [editDonorId, setEditDonorId] = useState<number | null>(null);
@@ -251,6 +279,18 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
         </button>
         <button
           type="button"
+          onClick={() => setSubTab('katalog')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+            subTab === 'katalog'
+              ? 'bg-[#141888] text-amber-300'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <Library className="w-3.5 h-3.5" />
+          <span>Katalog Literatur ({libraryBooks.length})</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setSubTab('penutup')}
           className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
             subTab === 'penutup'
@@ -379,10 +419,10 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {endowmentDonors.map((d) => (
+            {endowmentDonors.map((d, idx) => (
               <div
                 key={d.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-amber-800">
@@ -393,6 +433,13 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                   <p className="text-[11px] text-slate-600 truncate">{d.endowmentFund}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={d.name}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < endowmentDonors.length - 1}
+                    onMoveUp={() => onReorderEndowmentDonor(d.id, 'up')}
+                    onMoveDown={() => onReorderEndowmentDonor(d.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -546,10 +593,10 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {manuscriptDonors.map((ms) => (
+            {manuscriptDonors.map((ms, idx) => (
               <div
                 key={ms.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-[#141888]">
@@ -561,6 +608,13 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={ms.manuscriptTitle}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < manuscriptDonors.length - 1}
+                    onMoveUp={() => onReorderManuscriptDonor(ms.id, 'up')}
+                    onMoveDown={() => onReorderManuscriptDonor(ms.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -590,6 +644,172 @@ export const FounderDonaturPanel: React.FC<FounderDonaturPanelProps> = ({
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Hapus</span>
                   </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 2B: KATALOG LITERATUR (SINKRON DENGAN BERANDA) */}
+      {subTab === 'katalog' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onUpsertLibraryBook) return;
+              onUpsertLibraryBook({
+                editId: editBookId,
+                title: bookTitle,
+                author: bookAuthor,
+                category: bookCategory,
+                year: bookYear,
+              });
+              if (bookTitle.trim() && bookAuthor.trim()) {
+                setEditBookId(null);
+                setBookTitle('');
+                setBookAuthor('');
+              }
+            }}
+            className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3"
+          >
+            <h3 className="font-serif text-base font-bold text-slate-900">
+              {editBookId !== null
+                ? 'Edit Data Buku Katalog Literatur'
+                : 'Tambah Buku Baru ke Katalog Literatur'}
+            </h3>
+            <div>
+              <label htmlFor="don-cat-title" className="block text-xs font-bold text-slate-700 mb-1">
+                Judul Buku / Literatur
+              </label>
+              <input
+                id="don-cat-title"
+                type="text"
+                required
+                value={bookTitle}
+                onChange={(e) => setBookTitle(e.target.value)}
+                placeholder="Judul literatur..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="don-cat-author" className="block text-xs font-bold text-slate-700 mb-1">
+                Penulis / Kurator
+              </label>
+              <input
+                id="don-cat-author"
+                type="text"
+                required
+                value={bookAuthor}
+                onChange={(e) => setBookAuthor(e.target.value)}
+                placeholder="Nama penulis..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="don-cat-category" className="block text-xs font-bold text-slate-700 mb-1">
+                  Kategori
+                </label>
+                <select
+                  id="don-cat-category"
+                  value={bookCategory}
+                  onChange={(e) => setBookCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                >
+                  <option value="Filsafat & Kesadaran">Filsafat &amp; Kesadaran</option>
+                  <option value="Sains & Esoteris">Sains &amp; Esoteris</option>
+                  <option value="Sejarah Peradaban">Sejarah Peradaban</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="don-cat-year" className="block text-xs font-bold text-slate-700 mb-1">
+                  Tahun
+                </label>
+                <input
+                  id="don-cat-year"
+                  type="text"
+                  value={bookYear}
+                  onChange={(e) => setBookYear(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              {editBookId !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditBookId(null);
+                    setBookTitle('');
+                    setBookAuthor('');
+                  }}
+                  className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+              )}
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#141888] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5 text-amber-300" />
+                <span>{editBookId !== null ? 'Perbarui Buku' : 'Tambah Buku'}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
+            {libraryBooks.map((book, idx) => (
+              <div
+                key={book.id}
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-mono font-bold text-[#141888]">
+                    {book.accession} · {book.category} · {book.year}
+                  </p>
+                  <p className="text-xs font-bold text-slate-900 truncate">{book.title}</p>
+                  <p className="text-[11px] text-slate-600 truncate">Oleh: {book.author}</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onReorderLibraryBook && (
+                    <ReorderOrderControls
+                      itemLabel={book.title}
+                      canMoveUp={idx > 0}
+                      canMoveDown={idx < libraryBooks.length - 1}
+                      onMoveUp={() => onReorderLibraryBook(book.id, 'up')}
+                      onMoveDown={() => onReorderLibraryBook(book.id, 'down')}
+                    />
+                  )}
+                  {onUpsertLibraryBook && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditBookId(book.id);
+                        setBookTitle(book.title);
+                        setBookAuthor(book.author);
+                        setBookCategory(book.category);
+                        setBookYear(book.year);
+                      }}
+                      aria-label={`Edit katalog buku ${book.title}`}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                  )}
+                  {onDeleteLibraryBook && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteLibraryBook(book.id)}
+                      aria-label={`Hapus katalog buku ${book.title}`}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-red-600 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

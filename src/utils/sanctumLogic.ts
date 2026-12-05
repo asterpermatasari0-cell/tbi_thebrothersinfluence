@@ -1879,7 +1879,8 @@ export type KapsulWaktuSubmenuId =
   | 'kw-codex-5'
   | 'kw-codex-6'
   | 'galeri-seni'
-  | 'peta-sephirot';
+  | 'peta-sephirot'
+  | 'web-refleksi';
 
 export interface KapsulWaktuSubmenuItem {
   id: KapsulWaktuSubmenuId;
@@ -1893,7 +1894,7 @@ export const KAPSUL_WAKTU_SUBMENU: KapsulWaktuSubmenuItem[] = [
   {
     id: 'apa-itu-kapsul-waktu',
     label: 'Apa Itu Kapsul Waktu',
-    subtitle: 'Kunci Standardisasi Arsip Lintas Zaman & Naskah Inti',
+    subtitle: 'Arsip Lintas Zaman & Naskah Inti',
     standardKey: 'STD-KW-00',
     isSeparatePage: false,
   },
@@ -1942,15 +1943,22 @@ export const KAPSUL_WAKTU_SUBMENU: KapsulWaktuSubmenuItem[] = [
   {
     id: 'galeri-seni',
     label: 'Galeri Seni',
-    subtitle: 'Galeri Kuratorial: 10 Karya Visual & Uraian Multi-Halaman',
+    subtitle: 'Galeri Kuratorial: Karya Visual & Uraian Multi-Halaman',
     standardKey: 'STD-KW-GS',
     isSeparatePage: true,
   },
   {
     id: 'peta-sephirot',
     label: 'Peta Sephirot',
-    subtitle: 'Apa Itu Matriks, 10 Simpul Sephirot & Kebenaran Esoteris',
+    subtitle: 'Matriks, 10 Simpul Sephirot & Kebenaran Esoteris',
     standardKey: 'STD-KW-PS',
+    isSeparatePage: true,
+  },
+  {
+    id: 'web-refleksi',
+    label: 'Web Refleksi TBI',
+    subtitle: 'Kuratorial Reflektif & Ruang Pemulihan Batin (Healing Sanctuary)',
+    standardKey: 'STD-KW-WR',
     isSeparatePage: true,
   },
 ];
@@ -2928,6 +2936,212 @@ export const DEFAULT_SEPHIROT_BLOGS: SephirotBlogEntry[] = [
     pdfTotalPages: 100,
   },
 ];
+
+export interface WebRefleksiArticle {
+  id: number;
+  code: string;
+  blogNumberLabel: string;
+  title: string;
+  subtitle: string;
+  author: string;
+  date: string;
+  image: string;
+  summary: string;
+  pages: string[];
+  pdfTotalPages: number;
+}
+
+export const DEFAULT_WEB_REFLEKSI_ARTICLES: WebRefleksiArticle[] = [
+  {
+    id: 401,
+    code: 'REF-TBI-01.MMXXVI',
+    blogNumberLabel: 'Refleksi 01 / 03',
+    title: 'Refleksi Keheningan: Menemukan Titik Tenang di Tengah Kebisingan Zaman',
+    subtitle: 'Menjaga Kejernihan Persepsi Melalui Disiplin Kontemplasi Klasik',
+    author: 'A. R. Brothers',
+    date: '2 Juli 2026',
+    image: ASSET_IMAGES.blogCosmos,
+    summary:
+      'Di tengah percepatan informasi digital yang tanpa henti, keheningan bukanlah ketiadaan suara, melainkan kehadiran ketenangan batin yang memurnikan nalar dan mengembalikan proporsi hal-hal yang hakiki.',
+    pages: [
+      'Halaman 1 dari 100 (Web Refleksi TBI · Refleksi 01): Di tengah percepatan informasi digital yang tanpa henti, keheningan bukanlah ketiadaan suara, melainkan kehadiran ketenangan batin yang memurnikan nalar dan mengembalikan proporsi hal-hal yang hakiki. Anggota Sanctum TBI diajak untuk menyisihkan waktu harian guna merawat keheningan ini.',
+      'Halaman 2 dari 100 (Web Refleksi TBI · Refleksi 01): Disiplin refleksi harian melindungi pikiran dari reaktivitas sesaat dan membimbing batin pada kebijaksanaan yang tenang serta berwibawa.',
+      'Halaman 3 dari 100 (Web Refleksi TBI · Refleksi 01): Intisari Refleksi: Ketenangan batin adalah benteng pertama pertahanan intelektual.',
+    ],
+    pdfTotalPages: 100,
+  },
+  {
+    id: 402,
+    code: 'REF-TBI-02.MMXXVI',
+    blogNumberLabel: 'Refleksi 02 / 03',
+    title: 'Alkimia Waktu: Merajut Kembali Memori & Masa Depan Peradaban',
+    subtitle: 'Transmisi Pengetahuan Lintas Generasi di Dalam Sanctum',
+    author: 'K. V. Alistair',
+    date: '5 Juli 2026',
+    image: ASSET_IMAGES.blogManuscript,
+    summary:
+      'Waktu bukanlah linimasa yang menghapus ingatan, melainkan medium alchemical di mana setiap gagasan luhur diuji, disarikan, dan diteruskan kepada generasi masa depan.',
+    pages: [
+      'Halaman 1 dari 100 (Web Refleksi TBI · Refleksi 02): Waktu bukanlah linimasa yang menghapus ingatan, melainkan medium alchemical di mana setiap gagasan luhur diuji, disarikan, dan diteruskan kepada generasi masa depan.',
+      'Halaman 2 dari 100 (Web Refleksi TBI · Refleksi 02): Melalui tradisi naskah dan perpustakaan abadi, kita merajut benang merah peradaban yang menghubungkan kearifan masa lalu dengan tantangan masa kini.',
+      'Halaman 3 dari 100 (Web Refleksi TBI · Refleksi 02): Intisari Refleksi: Menjaga arsip adalah merawat masa depan.',
+    ],
+    pdfTotalPages: 100,
+  },
+  {
+    id: 403,
+    code: 'REF-TBI-03.MMXXVI',
+    blogNumberLabel: 'Refleksi 03 / 03',
+    title: 'Symphony Kosmik: Harmoni Batin dan Keteraturan Semesta',
+    subtitle: 'Menyelaraskan Irama Jiwa dengan Hukum Geometri Abadi',
+    author: 'Dewan Kesadaran TBI',
+    date: '8 Juli 2026',
+    image: ASSET_IMAGES.kesadaran,
+    summary:
+      'Ketika batin manusia tertib oleh disiplin etika dan kecintaan pada kebenaran, ia beresonansi dengan keteraturan kosmik yang agung, memancarkan kedamaian bagi sesama.',
+    pages: [
+      'Halaman 1 dari 100 (Web Refleksi TBI · Refleksi 03): Ketika batin manusia tertib oleh disiplin etika dan kecintaan pada kebenaran, ia beresonansi dengan keteraturan kosmik yang agung, memancarkan kedamaian bagi sesama.',
+      'Halaman 2 dari 100 (Web Refleksi TBI · Refleksi 03): Geometri sakral bukan sekadar bentuk visual, melainkan hukum proporsi yang tercermin dalam harmoni berpikir dan bertindak.',
+      'Halaman 3 dari 100 (Web Refleksi TBI · Refleksi 03): Intisari Refleksi: Harmoni semesta berawal dari ketertiban jiwa.',
+    ],
+    pdfTotalPages: 100,
+  },
+];
+
+export interface HealingSanctumItem {
+  id: number;
+  code: string;
+  healingLabel: string;
+  title: string;
+  subtitle: string;
+  author: string;
+  date: string;
+  image: string;
+  affirmation: string;
+  summary: string;
+  pages: string[];
+  pdfTotalPages: number;
+}
+
+export const DEFAULT_HEALING_SANCTUM_ITEMS: HealingSanctumItem[] = [
+  {
+    id: 501,
+    code: 'HEAL-TBI-01.MMXXVI',
+    healingLabel: 'Sanctuary I',
+    title: 'Pemulihan Atensi Melalui Pernapasan Kosmik & Keheningan',
+    subtitle: 'Panduan Praktis Pemulihan Fokus di Ruang Kontemplasi',
+    author: 'Dewan Pemulihan Batin TBI',
+    date: '3 Juli 2026',
+    image: ASSET_IMAGES.blogReadingHall,
+    affirmation: 'Dalam keheningan napas yang tenang, atensi saya kembali jernih dan terpusat pada hal yang esensial.',
+    summary:
+      'Ruang Penyembuhan pertama menyediakan latihan terstruktur untuk melepaskan ketegangan kognitif, mengembalikan ritme pernapasan yang dalam, dan memulihkan kejernihan atensi.',
+    pages: [
+      'Halaman 1 dari 100 (Healing Sanctuary · Sanctuary I): Ruang Penyembuhan pertama menyediakan latihan terstruktur untuk melepaskan ketegangan kognitif, mengembalikan ritme pernapasan yang dalam, dan memulihkan kejernihan atensi. Luangkan waktu 5 menit dalam keheningan total.',
+      'Halaman 2 dari 100 (Healing Sanctuary · Sanctuary I): Afirmasi Kontemplatif: Dalam keheningan napas yang tenang, atensi saya kembali jernih dan terpusat pada hal yang esensial.',
+      'Halaman 3 dari 100 (Healing Sanctuary · Sanctuary I): Catatan Pembimbing: Pemulihan atensi adalah langkah awal menuju kedalaman intelektual.',
+    ],
+    pdfTotalPages: 100,
+  },
+  {
+    id: 502,
+    code: 'HEAL-TBI-02.MMXXVI',
+    healingLabel: 'Sanctuary II',
+    title: 'Melepaskan Beban Kognitif & Pemurnian Niat Harian',
+    subtitle: 'Eksamen Stoik & Pelepasan Urusan yang Tak Perlu',
+    author: 'A. R. Brothers',
+    date: '6 Juli 2026',
+    image: ASSET_IMAGES.profil,
+    affirmation: 'Saya melepaskan kekhawatiran atas hal di luar kendali saya, dan mendedikasikan energi untuk kebajikan hari ini.',
+    summary:
+      'Latihan pemulihan kedua mengajarkan cara menyaring beban pikiran berlebih, memisahkan opini dari fakta, serta menyelaraskan kembali niat dengan nilai-nilai luhur persaudaraan.',
+    pages: [
+      'Halaman 1 dari 100 (Healing Sanctuary · Sanctuary II): Latihan pemulihan kedua mengajarkan cara menyaring beban pikiran berlebih, memisahkan opini dari fakta, serta menyelaraskan kembali niat dengan nilai-nilai luhur.',
+      'Halaman 2 dari 100 (Healing Sanctuary · Sanctuary II): Afirmasi Kontemplatif: Saya melepaskan kekhawatiran atas hal di luar kendali saya, dan mendedikasikan energi untuk kebajikan hari ini.',
+      'Halaman 3 dari 100 (Healing Sanctuary · Sanctuary II): Catatan Pembimbing: Keringanan batin melahirkan ketajaman keputusan.',
+    ],
+    pdfTotalPages: 100,
+  },
+  {
+    id: 503,
+    code: 'HEAL-TBI-03.MMXXVI',
+    healingLabel: 'Sanctuary III',
+    title: 'Ruang Meditasi Batin & Transmisi Ketenangan Abadi',
+    subtitle: 'Menyatu dengan Ritme Keabadian Pustaka Sanctum',
+    author: 'K. V. Alistair',
+    date: '9 Juli 2026',
+    image: ASSET_IMAGES.visimisi,
+    affirmation: 'Jiwa saya adalah bagian dari aliran kebijaksanaan abadi yang mengalir melintasi zaman.',
+    summary:
+      'Sanctuary ketiga adalah ruang kontemplasi mendalam yang menghubungkan pembelajar dengan warisan intelektual para leluhur, menghadirkan rasa damai yang mendalam.',
+    pages: [
+      'Halaman 1 dari 100 (Healing Sanctuary · Sanctuary III): Sanctuary ketiga adalah ruang kontemplasi mendalam yang menghubungkan pembelajar dengan warisan intelektual para leluhur, menghadirkan rasa damai yang mendalam.',
+      'Halaman 2 dari 100 (Healing Sanctuary · Sanctuary III): Afirmasi Kontemplatif: Jiwa saya adalah bagian dari aliran kebijaksanaan abadi yang mengalir melintasi zaman.',
+      'Halaman 3 dari 100 (Healing Sanctuary · Sanctuary III): Catatan Pembimbing: Damai batin adalah buah dari kebijaksanaan yang dihayati.',
+    ],
+    pdfTotalPages: 100,
+  },
+];
+
+export function getWebRefleksiPagesList(article: WebRefleksiArticle): string[] {
+  return normalizePagesList(article.pages, article.summary);
+}
+
+export function getHealingSanctumPagesList(item: HealingSanctumItem): string[] {
+  return normalizePagesList(item.pages, item.summary);
+}
+
+export function getWebRefleksiReaderState(
+  article: WebRefleksiArticle,
+  requestedPage: number = 1
+): KapsulEditorialReaderState {
+  const pages = getWebRefleksiPagesList(article);
+  const safePages = pages.length > 0 ? pages : [article.summary.trim() || article.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeContent = safePages[currentPage - 1] || '';
+  const lead = article.summary.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    safePages[0].trim() !== lead &&
+    !safePages[0].includes(lead);
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    excerpt: splitEditorialParagraphs(lead || safePages[0])[0] || article.subtitle,
+    hasDistinctLead,
+  };
+}
+
+export function getHealingSanctumReaderState(
+  item: HealingSanctumItem,
+  requestedPage: number = 1
+): KapsulEditorialReaderState {
+  const pages = getHealingSanctumPagesList(item);
+  const safePages = pages.length > 0 ? pages : [item.summary.trim() || item.title];
+  const totalPages = safePages.length;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const activeContent = safePages[currentPage - 1] || '';
+  const lead = item.summary.trim();
+  const hasDistinctLead =
+    Boolean(lead) &&
+    safePages[0].trim() !== lead &&
+    !safePages[0].includes(lead);
+
+  return {
+    pages: safePages,
+    currentPage,
+    totalPages,
+    activeContent,
+    paragraphs: splitEditorialParagraphs(activeContent),
+    excerpt: splitEditorialParagraphs(lead || safePages[0])[0] || item.subtitle,
+    hasDistinctLead,
+  };
+}
 
 export function getSephirotPagesList(blog: SephirotBlogEntry): string[] {
   return normalizePagesList(blog.pages, blog.summary);
@@ -4096,10 +4310,53 @@ export interface ClosingTributeData {
   honoredGatekeepers: ClosingTributeGatekeeper[];
 }
 
+export type ReorderDirection = 'up' | 'down';
+
+export function moveArrayItem<T>(
+  items: T[],
+  index: number,
+  direction: ReorderDirection
+): T[] {
+  if (index < 0 || index >= items.length) return items;
+  const targetIndex = direction === 'up' ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= items.length) return items;
+  const next = [...items];
+  const temp = next[index];
+  next[index] = next[targetIndex];
+  next[targetIndex] = temp;
+  return next;
+}
+
+export function moveMatchingArrayItem<T>(
+  items: T[],
+  isTarget: (item: T) => boolean,
+  direction: ReorderDirection,
+  filterGroup?: (item: T) => boolean
+): T[] {
+  const indexedMatches = items
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => (filterGroup ? filterGroup(item) : true));
+
+  const pos = indexedMatches.findIndex(({ item }) => isTarget(item));
+  if (pos === -1) return items;
+
+  const adjacentPos = direction === 'up' ? pos - 1 : pos + 1;
+  if (adjacentPos < 0 || adjacentPos >= indexedMatches.length) return items;
+
+  const fromIdx = indexedMatches[pos].idx;
+  const toIdx = indexedMatches[adjacentPos].idx;
+  const next = [...items];
+  const temp = next[fromIdx];
+  next[fromIdx] = next[toIdx];
+  next[toIdx] = temp;
+  return next;
+}
+
 export interface GoldenDawnVideoRegistry {
   overrides: Record<number, GoldenDawnVideoItem>;
   deletedEpisodes: number[];
   extraEpisodes: GoldenDawnVideoItem[];
+  orderedEpisodes?: number[];
 }
 
 export const DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY: GoldenDawnVideoRegistry = {
@@ -4626,6 +4883,177 @@ export function deleteSephirotBlogById(
   return blogs.filter((b) => b.id !== id);
 }
 
+export function upsertWebRefleksiArticle(
+  articles: WebRefleksiArticle[],
+  input: {
+    editId?: number | null;
+    code: string;
+    title: string;
+    subtitle: string;
+    author: string;
+    image: string;
+    summary: string;
+    pages: string[];
+    pdfTotalPages?: number;
+  },
+  dateStr: string,
+  nowId: number = Date.now()
+):
+  | { ok: true; articles: WebRefleksiArticle[]; saved: WebRefleksiArticle; isUpdate: boolean }
+  | { ok: false; error: string } {
+  const title = input.title.trim();
+  const summary = input.summary.trim();
+  if (!title || !summary) {
+    return {
+      ok: false,
+      error: 'Judul dan ringkasan Web Refleksi wajib diisi.',
+    };
+  }
+  const cleanPages = normalizePagesList(input.pages);
+  const totalPages = Math.max(
+    Math.min(Math.max(1, input.pdfTotalPages || 100), 500),
+    cleanPages.length
+  );
+
+  if (input.editId !== undefined && input.editId !== null) {
+    const exists = articles.some((a) => a.id === input.editId);
+    if (exists) {
+      let savedItem!: WebRefleksiArticle;
+      const next = articles.map((a) => {
+        if (a.id !== input.editId) return a;
+        savedItem = {
+          ...a,
+          code: input.code.trim() || a.code,
+          title,
+          subtitle: input.subtitle.trim() || a.subtitle,
+          author: input.author.trim() || a.author,
+          date: dateStr,
+          image: input.image.trim() || a.image,
+          summary,
+          pages: cleanPages.length > 0 ? cleanPages : a.pages,
+          pdfTotalPages: totalPages,
+        };
+        return savedItem;
+      });
+      return { ok: true, articles: next, saved: savedItem, isUpdate: true };
+    }
+  }
+
+  const nextTotal = articles.length + 1;
+  const pad = String(nextTotal).padStart(2, '0');
+  const saved: WebRefleksiArticle = {
+    id: nowId,
+    code: input.code.trim() || `REF-TBI-${pad}.MMXXVI`,
+    blogNumberLabel: `Refleksi ${pad} / ${pad}`,
+    title,
+    subtitle: input.subtitle.trim() || 'Kuratorial Reflektif TBI',
+    author: input.author.trim() || 'Dewan Pendiri TBI',
+    date: dateStr,
+    image: input.image.trim() || ASSET_IMAGES.blogCosmos,
+    summary,
+    pages:
+      cleanPages.length > 0
+        ? cleanPages
+        : [`Halaman 1 dari ${totalPages} (Web Refleksi TBI · ${title}): ${summary}`],
+    pdfTotalPages: totalPages,
+  };
+  return { ok: true, articles: [...articles, saved], saved, isUpdate: false };
+}
+
+export function deleteWebRefleksiArticleById(
+  articles: WebRefleksiArticle[],
+  id: number
+): WebRefleksiArticle[] {
+  return articles.filter((a) => a.id !== id);
+}
+
+export function upsertHealingSanctumItem(
+  items: HealingSanctumItem[],
+  input: {
+    editId?: number | null;
+    code: string;
+    title: string;
+    subtitle: string;
+    author: string;
+    image: string;
+    affirmation: string;
+    summary: string;
+    pages: string[];
+    pdfTotalPages?: number;
+  },
+  dateStr: string,
+  nowId: number = Date.now()
+):
+  | { ok: true; items: HealingSanctumItem[]; saved: HealingSanctumItem; isUpdate: boolean }
+  | { ok: false; error: string } {
+  const title = input.title.trim();
+  const summary = input.summary.trim();
+  if (!title || !summary) {
+    return {
+      ok: false,
+      error: 'Judul dan ringkasan Healing Sanctuary wajib diisi.',
+    };
+  }
+  const cleanPages = normalizePagesList(input.pages);
+  const totalPages = Math.max(
+    Math.min(Math.max(1, input.pdfTotalPages || 100), 500),
+    cleanPages.length
+  );
+
+  if (input.editId !== undefined && input.editId !== null) {
+    const exists = items.some((i) => i.id === input.editId);
+    if (exists) {
+      let savedItem!: HealingSanctumItem;
+      const next = items.map((i) => {
+        if (i.id !== input.editId) return i;
+        savedItem = {
+          ...i,
+          code: input.code.trim() || i.code,
+          title,
+          subtitle: input.subtitle.trim() || i.subtitle,
+          author: input.author.trim() || i.author,
+          date: dateStr,
+          image: input.image.trim() || i.image,
+          affirmation: input.affirmation.trim() || i.affirmation,
+          summary,
+          pages: cleanPages.length > 0 ? cleanPages : i.pages,
+          pdfTotalPages: totalPages,
+        };
+        return savedItem;
+      });
+      return { ok: true, items: next, saved: savedItem, isUpdate: true };
+    }
+  }
+
+  const nextTotal = items.length + 1;
+  const pad = String(nextTotal).padStart(2, '0');
+  const saved: HealingSanctumItem = {
+    id: nowId,
+    code: input.code.trim() || `HEAL-TBI-${pad}.MMXXVI`,
+    healingLabel: `Sanctuary ${pad}`,
+    title,
+    subtitle: input.subtitle.trim() || 'Ruang Pemulihan Batin',
+    author: input.author.trim() || 'Dewan Pemulihan Batin TBI',
+    date: dateStr,
+    image: input.image.trim() || ASSET_IMAGES.blogReadingHall,
+    affirmation: input.affirmation.trim() || 'Ketenangan batin membawa kejernihan pikiran.',
+    summary,
+    pages:
+      cleanPages.length > 0
+        ? cleanPages
+        : [`Halaman 1 dari ${totalPages} (Healing Sanctuary · ${title}): ${summary}`],
+    pdfTotalPages: totalPages,
+  };
+  return { ok: true, items: [...items, saved], saved, isUpdate: false };
+}
+
+export function deleteHealingSanctumItemById(
+  items: HealingSanctumItem[],
+  id: number
+): HealingSanctumItem[] {
+  return items.filter((i) => i.id !== id);
+}
+
 export function upsertGoldenDawnItem(
   items: GoldenDawnConceptBlogItem[],
   input: {
@@ -4721,22 +5149,79 @@ export function getResolvedGoldenDawnVideoItem(
   return getGoldenDawnVideoItem(episodeNumber);
 }
 
+export function getNormalizedGoldenDawnEpisodeOrder(
+  registry: GoldenDawnVideoRegistry = DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY
+): number[] {
+  const deletedSet = new Set(registry.deletedEpisodes);
+  const availableIds: number[] = [];
+  for (let ep = 1; ep <= 100; ep++) {
+    if (!deletedSet.has(ep)) {
+      availableIds.push(ep);
+    }
+  }
+  const extraIds = registry.extraEpisodes
+    .map((v) => v.episodeNumber)
+    .filter((ep) => ep > 100 && !deletedSet.has(ep))
+    .sort((a, b) => a - b);
+
+  for (const ep of extraIds) {
+    if (!availableIds.includes(ep)) {
+      availableIds.push(ep);
+    }
+  }
+
+  if (!registry.orderedEpisodes || registry.orderedEpisodes.length === 0) {
+    return availableIds;
+  }
+
+  const availableSet = new Set(availableIds);
+  const seen = new Set<number>();
+  const ordered: number[] = [];
+
+  for (const ep of registry.orderedEpisodes) {
+    if (availableSet.has(ep) && !seen.has(ep)) {
+      seen.add(ep);
+      ordered.push(ep);
+    }
+  }
+
+  for (const ep of availableIds) {
+    if (!seen.has(ep)) {
+      seen.add(ep);
+      ordered.push(ep);
+    }
+  }
+
+  return ordered;
+}
+
 export function getVisibleGoldenDawnVideoEpisodes(
   registry: GoldenDawnVideoRegistry = DEFAULT_GOLDEN_DAWN_VIDEO_REGISTRY
 ): GoldenDawnVideoItem[] {
-  const deletedSet = new Set(registry.deletedEpisodes);
-  const baseList: GoldenDawnVideoItem[] = [];
-  for (let ep = 1; ep <= 100; ep++) {
-    if (!deletedSet.has(ep)) {
-      baseList.push(getResolvedGoldenDawnVideoItem(ep, registry));
-    }
-  }
-  const extraVisible = registry.extraEpisodes.filter(
-    (v) => v.episodeNumber > 100 && !deletedSet.has(v.episodeNumber)
+  const order = getNormalizedGoldenDawnEpisodeOrder(registry);
+  return order.map((ep) => getResolvedGoldenDawnVideoItem(ep, registry));
+}
+
+export function reorderGoldenDawnVideoEpisode(
+  registry: GoldenDawnVideoRegistry,
+  episodeNumber: number,
+  direction: ReorderDirection,
+  visibleSubset?: number[]
+): GoldenDawnVideoRegistry {
+  const baseOrder = getNormalizedGoldenDawnEpisodeOrder(registry);
+  const subsetSet =
+    visibleSubset && visibleSubset.length > 0 ? new Set(visibleSubset) : null;
+  const nextOrder = moveMatchingArrayItem(
+    baseOrder,
+    (ep) => ep === episodeNumber,
+    direction,
+    subsetSet ? (ep) => subsetSet.has(ep) : undefined
   );
-  return [...baseList, ...extraVisible].sort(
-    (a, b) => a.episodeNumber - b.episodeNumber
-  );
+  if (nextOrder === baseOrder) return registry;
+  return {
+    ...registry,
+    orderedEpisodes: nextOrder,
+  };
 }
 
 export function upsertGoldenDawnVideoItem(
@@ -4836,12 +5321,16 @@ export function deleteGoldenDawnVideoEpisode(
   registry: GoldenDawnVideoRegistry,
   episodeNumber: number
 ): GoldenDawnVideoRegistry {
+  const nextOrdered = registry.orderedEpisodes
+    ? registry.orderedEpisodes.filter((ep) => ep !== episodeNumber)
+    : undefined;
   if (episodeNumber > 100) {
     return {
       ...registry,
       extraEpisodes: registry.extraEpisodes.filter(
         (e) => e.episodeNumber !== episodeNumber
       ),
+      ...(nextOrdered ? { orderedEpisodes: nextOrdered } : {}),
     };
   }
   const nextOverrides = { ...registry.overrides };
@@ -4853,6 +5342,7 @@ export function deleteGoldenDawnVideoEpisode(
     ...registry,
     overrides: nextOverrides,
     deletedEpisodes: nextDeleted,
+    ...(nextOrdered ? { orderedEpisodes: nextOrdered } : {}),
   };
 }
 

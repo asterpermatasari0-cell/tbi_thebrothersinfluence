@@ -42,6 +42,8 @@ import {
   KapsulWaktuSubmenuId,
   GaleriSeniArtwork,
   SephirotBlogEntry,
+  WebRefleksiArticle,
+  HealingSanctumItem,
   GoldenDawnConceptBlogItem,
   GoldenDawnVideoRegistry,
   GoldenDawnEnergiEmasPillar,
@@ -69,6 +71,7 @@ import {
   getOnlineBlogArticlePages,
   getSectionPagesList,
   SystemAppearanceConfig,
+  ReorderDirection,
 } from '../utils/sanctumLogic';
 import { ResilientImage } from './ResilientImage';
 import { FounderEcosystemPanel } from './founder/FounderEcosystemPanel';
@@ -80,6 +83,7 @@ import { FounderAppearancePanel } from './founder/FounderAppearancePanel';
 import { FounderContentManagerPanel } from './founder/FounderContentManagerPanel';
 import { FounderMemberInvitePanel } from './founder/FounderMemberInvitePanel';
 import { MultiPageEditor } from './founder/MultiPageEditor';
+import { ReorderOrderControls } from './founder/ReorderOrderControls';
 
 interface FounderAdminViewProps {
   activeTab: FounderAdminTab;
@@ -115,6 +119,7 @@ interface FounderAdminViewProps {
   onRemoveNextPage: (blogId: number) => void;
   onStartEditBlog: (blogId: number) => void;
   onDeleteBlog: (blogId: number) => void;
+  onReorderOnlineBlog: (blogId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   libraryBooks: LibraryBook[];
   onUpsertLibraryBook: (payload: {
     editId?: number | null;
@@ -125,6 +130,7 @@ interface FounderAdminViewProps {
     accession?: string;
   }) => void;
   onDeleteLibraryBook: (id: number) => void;
+  onReorderLibraryBook: (bookId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   codexVolumes: CodexVolume[];
   codexBlogs: CodexBlogEntry[];
   onUpdateCodexVolume: (
@@ -152,6 +158,8 @@ interface FounderAdminViewProps {
     pages?: string[];
   }) => void;
   onDeleteCodexBlog: (id: number) => void;
+  onReorderCodexVolume: (volumeId: CodexVolumeId, direction: ReorderDirection) => void;
+  onReorderCodexBlog: (entryId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   kapsulFeatures: KapsulWaktuFeatureDoc[];
   galeriArtworks: GaleriSeniArtwork[];
   sephirotBlogs: SephirotBlogEntry[];
@@ -171,6 +179,7 @@ interface FounderAdminViewProps {
     isConceptualBlog?: boolean;
   }) => void;
   onDeleteKapsulFeature: (id: string) => void;
+  onReorderKapsulFeature: (featureId: string, direction: ReorderDirection, visibleIds?: string[]) => void;
   onUpsertGaleriArtwork: (payload: {
     editId?: number | null;
     title: string;
@@ -183,6 +192,7 @@ interface FounderAdminViewProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteGaleriArtwork: (id: number) => void;
+  onReorderGaleriArtwork: (artId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertSephirotBlog: (payload: {
     editId?: number | null;
     code: string;
@@ -197,6 +207,36 @@ interface FounderAdminViewProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteSephirotBlog: (id: number) => void;
+  onReorderSephirotBlog: (blogId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
+  webRefleksiItems: WebRefleksiArticle[];
+  healingSanctumItems: HealingSanctumItem[];
+  onUpsertWebRefleksiArticle: (payload: {
+    editId?: number | null;
+    code: string;
+    title: string;
+    subtitle: string;
+    author: string;
+    image: string;
+    summary: string;
+    pages: string[];
+    pdfTotalPages?: number;
+  }) => void;
+  onDeleteWebRefleksiArticle: (id: number) => void;
+  onReorderWebRefleksiArticle: (id: number, direction: ReorderDirection, visibleIds?: number[]) => void;
+  onUpsertHealingSanctumItem: (payload: {
+    editId?: number | null;
+    code: string;
+    title: string;
+    subtitle: string;
+    author: string;
+    image: string;
+    affirmation: string;
+    summary: string;
+    pages: string[];
+    pdfTotalPages?: number;
+  }) => void;
+  onDeleteHealingSanctumItem: (id: number) => void;
+  onReorderHealingSanctumItem: (id: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   goldenDawnItems: GoldenDawnConceptBlogItem[];
   videoRegistry: GoldenDawnVideoRegistry;
   energiEmasPillars: GoldenDawnEnergiEmasPillar[];
@@ -212,6 +252,7 @@ interface FounderAdminViewProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteGoldenDawnItem: (id: number) => void;
+  onReorderGoldenDawnItem: (itemId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertVideoItem: (payload: {
     episodeNumber?: number | null;
     title: string;
@@ -223,6 +264,11 @@ interface FounderAdminViewProps {
     pages?: string[];
   }) => void;
   onDeleteVideoEpisode: (episodeNumber: number) => void;
+  onReorderVideoEpisode: (
+    episodeNumber: number,
+    direction: ReorderDirection,
+    visibleEpisodeNumbers?: number[]
+  ) => void;
   onUpsertEnergiEmasPillar: (payload: {
     editId?: string | null;
     title: string;
@@ -237,6 +283,7 @@ interface FounderAdminViewProps {
     blogAuthor: string;
   }) => void;
   onDeleteEnergiEmasPillar: (id: string) => void;
+  onReorderEnergiEmasPillar: (pillarId: string, direction: ReorderDirection, visibleIds?: string[]) => void;
   endowmentDonors: EternalEndowmentDonor[];
   manuscriptDonors: ManuscriptDonorEntry[];
   closingTribute: ClosingTributeData;
@@ -255,6 +302,7 @@ interface FounderAdminViewProps {
     portrait: string;
   }) => void;
   onDeleteEndowmentDonor: (id: number) => void;
+  onReorderEndowmentDonor: (donorId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertManuscriptDonor: (payload: {
     editId?: number | null;
     manuscriptTitle: string;
@@ -270,6 +318,7 @@ interface FounderAdminViewProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteManuscriptDonor: (id: number) => void;
+  onReorderManuscriptDonor: (msId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpdateClosingTribute: (patch: Partial<ClosingTributeData>) => void;
   appearance: SystemAppearanceConfig;
   onChangeAppearance: (next: SystemAppearanceConfig) => void;
@@ -298,39 +347,51 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
   onRemoveNextPage,
   onStartEditBlog,
   onDeleteBlog,
+  onReorderOnlineBlog,
   libraryBooks,
   onUpsertLibraryBook,
   onDeleteLibraryBook,
+  onReorderLibraryBook,
   codexVolumes,
   codexBlogs,
   onUpdateCodexVolume,
+  onReorderCodexVolume,
   onUpsertCodexBlog,
   onDeleteCodexBlog,
+  onReorderCodexBlog,
   kapsulFeatures,
   galeriArtworks,
   sephirotBlogs,
   onUpsertKapsulFeature,
   onDeleteKapsulFeature,
+  onReorderKapsulFeature,
   onUpsertGaleriArtwork,
   onDeleteGaleriArtwork,
+  onReorderGaleriArtwork,
   onUpsertSephirotBlog,
   onDeleteSephirotBlog,
+  onReorderSephirotBlog,
   goldenDawnItems,
   videoRegistry,
   energiEmasPillars,
   onUpsertGoldenDawnItem,
   onDeleteGoldenDawnItem,
+  onReorderGoldenDawnItem,
   onUpsertVideoItem,
   onDeleteVideoEpisode,
+  onReorderVideoEpisode,
   onUpsertEnergiEmasPillar,
   onDeleteEnergiEmasPillar,
+  onReorderEnergiEmasPillar,
   endowmentDonors,
   manuscriptDonors,
   closingTribute,
   onUpsertEndowmentDonor,
   onDeleteEndowmentDonor,
+  onReorderEndowmentDonor,
   onUpsertManuscriptDonor,
   onDeleteManuscriptDonor,
+  onReorderManuscriptDonor,
   onUpdateClosingTribute,
   appearance,
   onChangeAppearance,
@@ -820,26 +881,37 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
             })
           }
           onDeleteBlog={onDeleteBlog}
+          onReorderOnlineBlog={onReorderOnlineBlog}
           onUpsertLibraryBook={onUpsertLibraryBook}
           onDeleteLibraryBook={onDeleteLibraryBook}
+          onReorderLibraryBook={onReorderLibraryBook}
           onUpsertCodexBlog={onUpsertCodexBlog}
           onDeleteCodexBlog={onDeleteCodexBlog}
+          onReorderCodexBlog={onReorderCodexBlog}
           onUpsertKapsulFeature={onUpsertKapsulFeature}
           onDeleteKapsulFeature={onDeleteKapsulFeature}
+          onReorderKapsulFeature={onReorderKapsulFeature}
           onUpsertGaleriArtwork={onUpsertGaleriArtwork}
           onDeleteGaleriArtwork={onDeleteGaleriArtwork}
+          onReorderGaleriArtwork={onReorderGaleriArtwork}
           onUpsertSephirotBlog={onUpsertSephirotBlog}
           onDeleteSephirotBlog={onDeleteSephirotBlog}
+          onReorderSephirotBlog={onReorderSephirotBlog}
           onUpsertGoldenDawnItem={onUpsertGoldenDawnItem}
           onDeleteGoldenDawnItem={onDeleteGoldenDawnItem}
+          onReorderGoldenDawnItem={onReorderGoldenDawnItem}
           onUpsertVideoItem={onUpsertVideoItem}
           onDeleteVideoEpisode={onDeleteVideoEpisode}
+          onReorderVideoEpisode={onReorderVideoEpisode}
           onUpsertEnergiEmasPillar={onUpsertEnergiEmasPillar}
           onDeleteEnergiEmasPillar={onDeleteEnergiEmasPillar}
+          onReorderEnergiEmasPillar={onReorderEnergiEmasPillar}
           onUpsertEndowmentDonor={onUpsertEndowmentDonor}
           onDeleteEndowmentDonor={onDeleteEndowmentDonor}
+          onReorderEndowmentDonor={onReorderEndowmentDonor}
           onUpsertManuscriptDonor={onUpsertManuscriptDonor}
           onDeleteManuscriptDonor={onDeleteManuscriptDonor}
+          onReorderManuscriptDonor={onReorderManuscriptDonor}
           onOpenModuleTab={onSelectTab}
         />
       )}
@@ -872,8 +944,10 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
           codexVolumes={codexVolumes}
           codexBlogs={codexBlogs}
           onUpdateCodexVolume={onUpdateCodexVolume}
+          onReorderCodexVolume={onReorderCodexVolume}
           onUpsertCodexBlog={onUpsertCodexBlog}
           onDeleteCodexBlog={onDeleteCodexBlog}
+          onReorderCodexBlog={onReorderCodexBlog}
           onOpenPublicCodex={(sec) => onNavigatePublicTarget('codex', sec)}
         />
       )}
@@ -883,12 +957,23 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
           kapsulFeatures={kapsulFeatures}
           galeriArtworks={galeriArtworks}
           sephirotBlogs={sephirotBlogs}
+          webRefleksiItems={webRefleksiItems}
+          healingSanctumItems={healingSanctumItems}
           onUpsertKapsulFeature={onUpsertKapsulFeature}
           onDeleteKapsulFeature={onDeleteKapsulFeature}
+          onReorderKapsulFeature={onReorderKapsulFeature}
           onUpsertGaleriArtwork={onUpsertGaleriArtwork}
           onDeleteGaleriArtwork={onDeleteGaleriArtwork}
+          onReorderGaleriArtwork={onReorderGaleriArtwork}
           onUpsertSephirotBlog={onUpsertSephirotBlog}
           onDeleteSephirotBlog={onDeleteSephirotBlog}
+          onReorderSephirotBlog={onReorderSephirotBlog}
+          onUpsertWebRefleksiArticle={onUpsertWebRefleksiArticle}
+          onDeleteWebRefleksiArticle={onDeleteWebRefleksiArticle}
+          onReorderWebRefleksiArticle={onReorderWebRefleksiArticle}
+          onUpsertHealingSanctumItem={onUpsertHealingSanctumItem}
+          onDeleteHealingSanctumItem={onDeleteHealingSanctumItem}
+          onReorderHealingSanctumItem={onReorderHealingSanctumItem}
           onOpenPublicKapsul={(sub: KapsulWaktuSubmenuId) =>
             onNavigatePublicTarget('kapsul-waktu', sub)
           }
@@ -902,10 +987,13 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
           energiEmasPillars={energiEmasPillars}
           onUpsertGoldenDawnItem={onUpsertGoldenDawnItem}
           onDeleteGoldenDawnItem={onDeleteGoldenDawnItem}
+          onReorderGoldenDawnItem={onReorderGoldenDawnItem}
           onUpsertVideoItem={onUpsertVideoItem}
           onDeleteVideoEpisode={onDeleteVideoEpisode}
+          onReorderVideoEpisode={onReorderVideoEpisode}
           onUpsertEnergiEmasPillar={onUpsertEnergiEmasPillar}
           onDeleteEnergiEmasPillar={onDeleteEnergiEmasPillar}
+          onReorderEnergiEmasPillar={onReorderEnergiEmasPillar}
           onOpenPublicGoldenDawn={(sub: GoldenDawnSubmenuId) =>
             onNavigatePublicTarget('golden-dawn', sub)
           }
@@ -916,11 +1004,17 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
         <FounderDonaturPanel
           endowmentDonors={endowmentDonors}
           manuscriptDonors={manuscriptDonors}
+          libraryBooks={libraryBooks}
           closingTribute={closingTribute}
           onUpsertEndowmentDonor={onUpsertEndowmentDonor}
           onDeleteEndowmentDonor={onDeleteEndowmentDonor}
+          onReorderEndowmentDonor={onReorderEndowmentDonor}
           onUpsertManuscriptDonor={onUpsertManuscriptDonor}
           onDeleteManuscriptDonor={onDeleteManuscriptDonor}
+          onReorderManuscriptDonor={onReorderManuscriptDonor}
+          onUpsertLibraryBook={onUpsertLibraryBook}
+          onDeleteLibraryBook={onDeleteLibraryBook}
+          onReorderLibraryBook={onReorderLibraryBook}
           onUpdateClosingTribute={onUpdateClosingTribute}
           onOpenPublicDonatur={(sub: DonaturAbadiSubmenuId) =>
             onNavigatePublicTarget('donatur-abadi', sub)
@@ -1713,14 +1807,14 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                 Program Online &amp; Program Kesadaran)
               </h3>
               <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-                {onlineBlogs.map((item) => {
+                {onlineBlogs.map((item, idx) => {
                   const pagesCount = getBlogPagesList(item).length;
                   const articleDisplayCount = getOnlineBlogArticlePages(item).length;
                   const isKesadaran = item.program === 'kesadaran';
                   return (
                     <div
                       key={item.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
@@ -1766,6 +1860,13 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <ReorderOrderControls
+                          itemLabel={item.title}
+                          canMoveUp={idx > 0}
+                          canMoveDown={idx < onlineBlogs.length - 1}
+                          onMoveUp={() => onReorderOnlineBlog(item.id, 'up')}
+                          onMoveDown={() => onReorderOnlineBlog(item.id, 'down')}
+                        />
                         <button
                           type="button"
                           onClick={() => onAppendNextPage(item.id)}
@@ -1936,10 +2037,10 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-72 overflow-y-auto pr-1">
-            {libraryBooks.map((book) => (
+            {libraryBooks.map((book, idx) => (
               <div
                 key={book.id}
-                className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-[#141888]">
@@ -1949,6 +2050,13 @@ export const FounderAdminView: React.FC<FounderAdminViewProps> = ({
                   <p className="text-[11px] text-slate-600 truncate">Oleh: {book.author}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={book.title}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < libraryBooks.length - 1}
+                    onMoveUp={() => onReorderLibraryBook(book.id, 'up')}
+                    onMoveDown={() => onReorderLibraryBook(book.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {

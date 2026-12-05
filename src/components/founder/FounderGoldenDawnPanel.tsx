@@ -18,9 +18,11 @@ import {
   getGoldenDawnItemPagesList,
   getGoldenDawnVideoPagesList,
   getVisibleGoldenDawnVideoEpisodes,
+  ReorderDirection,
 } from '../../utils/sanctumLogic';
 import { ResilientImage } from '../ResilientImage';
 import { MultiPageEditor } from './MultiPageEditor';
+import { ReorderOrderControls } from './ReorderOrderControls';
 
 interface FounderGoldenDawnPanelProps {
   goldenDawnItems: GoldenDawnConceptBlogItem[];
@@ -38,6 +40,7 @@ interface FounderGoldenDawnPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteGoldenDawnItem: (id: number) => void;
+  onReorderGoldenDawnItem: (itemId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertVideoItem: (payload: {
     episodeNumber?: number | null;
     title: string;
@@ -49,6 +52,11 @@ interface FounderGoldenDawnPanelProps {
     keyTakeaways: string[];
   }) => void;
   onDeleteVideoEpisode: (episodeNumber: number) => void;
+  onReorderVideoEpisode: (
+    episodeNumber: number,
+    direction: ReorderDirection,
+    visibleEpisodeNumbers?: number[]
+  ) => void;
   onUpsertEnergiEmasPillar: (payload: {
     editId?: string | null;
     title: string;
@@ -63,6 +71,7 @@ interface FounderGoldenDawnPanelProps {
     blogPages?: string[];
   }) => void;
   onDeleteEnergiEmasPillar: (id: string) => void;
+  onReorderEnergiEmasPillar: (pillarId: string, direction: ReorderDirection, visibleIds?: string[]) => void;
   onOpenPublicGoldenDawn: (submenuId: GoldenDawnSubmenuId) => void;
 }
 
@@ -72,10 +81,13 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
   energiEmasPillars,
   onUpsertGoldenDawnItem,
   onDeleteGoldenDawnItem,
+  onReorderGoldenDawnItem,
   onUpsertVideoItem,
   onDeleteVideoEpisode,
+  onReorderVideoEpisode,
   onUpsertEnergiEmasPillar,
   onDeleteEnergiEmasPillar,
+  onReorderEnergiEmasPillar,
   onOpenPublicGoldenDawn,
 }) => {
   const [subTab, setSubTab] = useState<'items' | 'video' | 'energi'>('items');
@@ -402,10 +414,10 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {goldenDawnItems.map((item) => (
+            {goldenDawnItems.map((item, idx) => (
               <div
                 key={item.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
@@ -427,6 +439,13 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={item.title}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < goldenDawnItems.length - 1}
+                    onMoveUp={() => onReorderGoldenDawnItem(item.id, 'up')}
+                    onMoveDown={() => onReorderGoldenDawnItem(item.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -587,49 +606,82 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
               />
             </div>
             <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
-              {filteredVideos.map((vid) => (
-                <div
-                  key={vid.episodeNumber}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-mono font-bold text-amber-800">
-                      Episode #{vid.episodeNumber} · {vid.duration} · {vid.category}
-                    </p>
-                    <p className="text-xs font-bold text-slate-900 truncate">
-                      {vid.title}
-                    </p>
+              {filteredVideos.map((vid, idx) => {
+                const isSearchActive = Boolean(videoSearchEp.trim());
+                const visibleEpSubset = isSearchActive
+                  ? filteredVideos.map((v) => v.episodeNumber)
+                  : undefined;
+                const canMoveUp = isSearchActive
+                  ? idx > 0
+                  : vid.episodeNumber !== visibleVideos[0]?.episodeNumber;
+                const canMoveDown = isSearchActive
+                  ? idx < filteredVideos.length - 1
+                  : vid.episodeNumber !==
+                    visibleVideos[visibleVideos.length - 1]?.episodeNumber;
+
+                return (
+                  <div
+                    key={vid.episodeNumber}
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-mono font-bold text-amber-800">
+                        Episode #{vid.episodeNumber} · {vid.duration} · {vid.category}
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {vid.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <ReorderOrderControls
+                        itemLabel={`Episode #${vid.episodeNumber} ${vid.title}`}
+                        canMoveUp={canMoveUp}
+                        canMoveDown={canMoveDown}
+                        onMoveUp={() =>
+                          onReorderVideoEpisode(
+                            vid.episodeNumber,
+                            'up',
+                            visibleEpSubset
+                          )
+                        }
+                        onMoveDown={() =>
+                          onReorderVideoEpisode(
+                            vid.episodeNumber,
+                            'down',
+                            visibleEpSubset
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditEpNumber(vid.episodeNumber);
+                          setVidTitle(vid.title);
+                          setVidCategory(vid.category);
+                          setVidDuration(vid.duration);
+                          setVidThumb(vid.thumbnail);
+                          setVidPages(getGoldenDawnVideoPagesList(vid));
+                          setVidTakeawaysText(vid.keyTakeaways.join('\n'));
+                        }}
+                        aria-label={`Edit video episode ${vid.episodeNumber}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteVideoEpisode(vid.episodeNumber)}
+                        aria-label={`Hapus video episode ${vid.episodeNumber}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-red-600 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditEpNumber(vid.episodeNumber);
-                        setVidTitle(vid.title);
-                        setVidCategory(vid.category);
-                        setVidDuration(vid.duration);
-                        setVidThumb(vid.thumbnail);
-                        setVidPages(getGoldenDawnVideoPagesList(vid));
-                        setVidTakeawaysText(vid.keyTakeaways.join('\n'));
-                      }}
-                      aria-label={`Edit video episode ${vid.episodeNumber}`}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteVideoEpisode(vid.episodeNumber)}
-                      aria-label={`Hapus video episode ${vid.episodeNumber}`}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-red-600 flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Hapus</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -769,10 +821,10 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {energiEmasPillars.map((pillar) => (
+            {energiEmasPillars.map((pillar, idx) => (
               <div
                 key={pillar.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono font-bold text-amber-800">
@@ -787,6 +839,13 @@ export const FounderGoldenDawnPanel: React.FC<FounderGoldenDawnPanelProps> = ({
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={pillar.title}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < energiEmasPillars.length - 1}
+                    onMoveUp={() => onReorderEnergiEmasPillar(pillar.id, 'up')}
+                    onMoveDown={() => onReorderEnergiEmasPillar(pillar.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {

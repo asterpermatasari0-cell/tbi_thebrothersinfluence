@@ -103,6 +103,17 @@ import {
   applySystemFontChoice,
   buildAppearanceCssVars,
   isCustomColorThemeActive,
+  ReorderDirection,
+  moveMatchingArrayItem,
+  reorderGoldenDawnVideoEpisode,
+  WebRefleksiArticle,
+  HealingSanctumItem,
+  DEFAULT_WEB_REFLEKSI_ARTICLES,
+  DEFAULT_HEALING_SANCTUM_ITEMS,
+  upsertWebRefleksiArticle,
+  deleteWebRefleksiArticleById,
+  upsertHealingSanctumItem,
+  deleteHealingSanctumItemById,
 } from './utils/sanctumLogic';
 import { Header } from './components/Header';
 import { PublicSanctumView } from './components/PublicSanctumView';
@@ -131,6 +142,8 @@ const STORAGE_KEYS = {
   MANUSCRIPT_DONORS: 'tbi_sanctum_manuscript_donors_v1',
   CLOSING_TRIBUTE: 'tbi_sanctum_closing_tribute_v1',
   APPEARANCE: 'tbi_sanctum_appearance_v1',
+  WEB_REFLEKSI: 'tbi_sanctum_web_refleksi_v1',
+  HEALING_SANCTUM: 'tbi_sanctum_healing_sanctum_v1',
 };
 
 const DEDICATED_CODEX_IDS: CodexVolumeId[] = [
@@ -1422,6 +1435,176 @@ export default function App() {
     );
   };
 
+  const applyReorderList = <T,>(
+    current: T[],
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    isTarget: (item: T) => boolean,
+    direction: ReorderDirection,
+    filterGroup?: (item: T) => boolean
+  ) => {
+    const next = moveMatchingArrayItem(current, isTarget, direction, filterGroup);
+    if (next === current) return;
+    setter(next);
+    showToast('Urutan materi berhasil diperbarui & disimpan ke Cloud!');
+  };
+
+  const handleReorderOnlineBlog = (
+    blogId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      onlineBlogs,
+      setOnlineBlogs,
+      (b) => b.id === blogId,
+      direction,
+      visibleIds ? (b) => visibleIds.includes(b.id) : undefined
+    );
+
+  const handleReorderLibraryBook = (
+    bookId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      libraryBooks,
+      setLibraryBooks,
+      (b) => b.id === bookId,
+      direction,
+      visibleIds ? (b) => visibleIds.includes(b.id) : undefined
+    );
+
+  const handleReorderCodexVolume = (
+    volumeId: CodexVolumeId,
+    direction: ReorderDirection
+  ) =>
+    applyReorderList(
+      codexVolumes,
+      setCodexVolumes,
+      (v) => v.id === volumeId,
+      direction
+    );
+
+  const handleReorderCodexBlog = (
+    entryId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      codexBlogs,
+      setCodexBlogs,
+      (c) => c.id === entryId,
+      direction,
+      visibleIds ? (c) => visibleIds.includes(c.id) : undefined
+    );
+
+  const handleReorderKapsulFeature = (
+    featureId: string,
+    direction: ReorderDirection,
+    visibleIds?: string[]
+  ) =>
+    applyReorderList(
+      kapsulFeatures,
+      setKapsulFeatures,
+      (f) => f.id === featureId,
+      direction,
+      visibleIds ? (f) => visibleIds.includes(f.id) : undefined
+    );
+
+  const handleReorderGaleriArtwork = (
+    artId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      galeriArtworks,
+      setGaleriArtworks,
+      (g) => g.id === artId,
+      direction,
+      visibleIds ? (g) => visibleIds.includes(g.id) : undefined
+    );
+
+  const handleReorderSephirotBlog = (
+    blogId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      sephirotBlogs,
+      setSephirotBlogs,
+      (s) => s.id === blogId,
+      direction,
+      visibleIds ? (s) => visibleIds.includes(s.id) : undefined
+    );
+
+  const handleReorderGoldenDawnItem = (
+    itemId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      goldenDawnItems,
+      setGoldenDawnItems,
+      (g) => g.id === itemId,
+      direction,
+      visibleIds ? (g) => visibleIds.includes(g.id) : undefined
+    );
+
+  const handleReorderVideoEpisode = (
+    episodeNumber: number,
+    direction: ReorderDirection,
+    visibleEpisodeNumbers?: number[]
+  ) => {
+    const next = reorderGoldenDawnVideoEpisode(
+      videoRegistry,
+      episodeNumber,
+      direction,
+      visibleEpisodeNumbers
+    );
+    if (next === videoRegistry) return;
+    setVideoRegistry(next);
+    showToast('Urutan Media Video Golden Dawn diperbarui & disimpan ke Cloud!');
+  };
+
+  const handleReorderEnergiEmasPillar = (
+    pillarId: string,
+    direction: ReorderDirection,
+    visibleIds?: string[]
+  ) =>
+    applyReorderList(
+      energiEmasPillars,
+      setEnergiEmasPillars,
+      (p) => p.id === pillarId,
+      direction,
+      visibleIds ? (p) => visibleIds.includes(p.id) : undefined
+    );
+
+  const handleReorderEndowmentDonor = (
+    donorId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      endowmentDonors,
+      setEndowmentDonors,
+      (d) => d.id === donorId,
+      direction,
+      visibleIds ? (d) => visibleIds.includes(d.id) : undefined
+    );
+
+  const handleReorderManuscriptDonor = (
+    msId: number,
+    direction: ReorderDirection,
+    visibleIds?: number[]
+  ) =>
+    applyReorderList(
+      manuscriptDonors,
+      setManuscriptDonors,
+      (m) => m.id === msId,
+      direction,
+      visibleIds ? (m) => visibleIds.includes(m.id) : undefined
+    );
+
   const handleChangeAppearance = (next: SystemAppearanceConfig) => {
     setAppearance(next);
     showToast('Pengaturan warna & jenis huruf sistem telah diperbarui.');
@@ -1682,39 +1865,51 @@ export default function App() {
                 onRemoveNextPage={handleRemoveNextPage}
                 onStartEditBlog={handleStartEditBlog}
                 onDeleteBlog={handleDeleteBlog}
+                onReorderOnlineBlog={handleReorderOnlineBlog}
                 libraryBooks={libraryBooks}
                 onUpsertLibraryBook={handleUpsertLibraryBook}
                 onDeleteLibraryBook={handleDeleteLibraryBook}
+                onReorderLibraryBook={handleReorderLibraryBook}
                 codexVolumes={codexVolumes}
                 codexBlogs={codexBlogs}
                 onUpdateCodexVolume={handleUpdateCodexVolume}
+                onReorderCodexVolume={handleReorderCodexVolume}
                 onUpsertCodexBlog={handleUpsertCodexBlog}
                 onDeleteCodexBlog={handleDeleteCodexBlog}
+                onReorderCodexBlog={handleReorderCodexBlog}
                 kapsulFeatures={kapsulFeatures}
                 galeriArtworks={galeriArtworks}
                 sephirotBlogs={sephirotBlogs}
                 onUpsertKapsulFeature={handleUpsertKapsulFeature}
                 onDeleteKapsulFeature={handleDeleteKapsulFeature}
+                onReorderKapsulFeature={handleReorderKapsulFeature}
                 onUpsertGaleriArtwork={handleUpsertGaleriArtwork}
                 onDeleteGaleriArtwork={handleDeleteGaleriArtwork}
+                onReorderGaleriArtwork={handleReorderGaleriArtwork}
                 onUpsertSephirotBlog={handleUpsertSephirotBlog}
                 onDeleteSephirotBlog={handleDeleteSephirotBlog}
+                onReorderSephirotBlog={handleReorderSephirotBlog}
                 goldenDawnItems={goldenDawnItems}
                 videoRegistry={videoRegistry}
                 energiEmasPillars={energiEmasPillars}
                 onUpsertGoldenDawnItem={handleUpsertGoldenDawnItem}
                 onDeleteGoldenDawnItem={handleDeleteGoldenDawnItem}
+                onReorderGoldenDawnItem={handleReorderGoldenDawnItem}
                 onUpsertVideoItem={handleUpsertVideoItem}
                 onDeleteVideoEpisode={handleDeleteVideoEpisode}
+                onReorderVideoEpisode={handleReorderVideoEpisode}
                 onUpsertEnergiEmasPillar={handleUpsertEnergiEmasPillar}
                 onDeleteEnergiEmasPillar={handleDeleteEnergiEmasPillar}
+                onReorderEnergiEmasPillar={handleReorderEnergiEmasPillar}
                 endowmentDonors={endowmentDonors}
                 manuscriptDonors={manuscriptDonors}
                 closingTribute={closingTribute}
                 onUpsertEndowmentDonor={handleUpsertEndowmentDonor}
                 onDeleteEndowmentDonor={handleDeleteEndowmentDonor}
+                onReorderEndowmentDonor={handleReorderEndowmentDonor}
                 onUpsertManuscriptDonor={handleUpsertManuscriptDonor}
                 onDeleteManuscriptDonor={handleDeleteManuscriptDonor}
+                onReorderManuscriptDonor={handleReorderManuscriptDonor}
                 onUpdateClosingTribute={handleUpdateClosingTribute}
                 appearance={appearance}
                 onChangeAppearance={handleChangeAppearance}

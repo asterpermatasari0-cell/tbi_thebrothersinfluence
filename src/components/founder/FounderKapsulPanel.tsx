@@ -3,10 +3,12 @@ import {
   KeyRound,
   Image as ImageIcon,
   Network,
+  Sparkles,
   Edit3,
   Trash2,
   Send,
   ExternalLink,
+  BookOpen,
 } from 'lucide-react';
 import {
   ASSET_IMAGES,
@@ -14,17 +16,25 @@ import {
   KapsulWaktuFeatureDoc,
   KapsulWaktuSubmenuId,
   SephirotBlogEntry,
+  WebRefleksiArticle,
+  HealingSanctumItem,
   getGaleriPagesList,
   getKapsulFeaturePagesList,
   getSephirotPagesList,
+  getWebRefleksiPagesList,
+  getHealingSanctumPagesList,
+  ReorderDirection,
 } from '../../utils/sanctumLogic';
 import { ResilientImage } from '../ResilientImage';
 import { MultiPageEditor } from './MultiPageEditor';
+import { ReorderOrderControls } from './ReorderOrderControls';
 
 interface FounderKapsulPanelProps {
   kapsulFeatures: KapsulWaktuFeatureDoc[];
   galeriArtworks: GaleriSeniArtwork[];
   sephirotBlogs: SephirotBlogEntry[];
+  webRefleksiItems: WebRefleksiArticle[];
+  healingSanctumItems: HealingSanctumItem[];
   onUpsertKapsulFeature: (payload: {
     editId?: string | null;
     label: string;
@@ -41,6 +51,7 @@ interface FounderKapsulPanelProps {
     isConceptualBlog?: boolean;
   }) => void;
   onDeleteKapsulFeature: (id: string) => void;
+  onReorderKapsulFeature: (featureId: string, direction: ReorderDirection, visibleIds?: string[]) => void;
   onUpsertGaleriArtwork: (payload: {
     editId?: number | null;
     title: string;
@@ -53,6 +64,7 @@ interface FounderKapsulPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteGaleriArtwork: (id: number) => void;
+  onReorderGaleriArtwork: (artId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onUpsertSephirotBlog: (payload: {
     editId?: number | null;
     code: string;
@@ -67,6 +79,34 @@ interface FounderKapsulPanelProps {
     pdfTotalPages?: number;
   }) => void;
   onDeleteSephirotBlog: (id: number) => void;
+  onReorderSephirotBlog: (blogId: number, direction: ReorderDirection, visibleIds?: number[]) => void;
+  onUpsertWebRefleksiArticle: (payload: {
+    editId?: number | null;
+    code: string;
+    title: string;
+    subtitle: string;
+    author: string;
+    image: string;
+    summary: string;
+    pages: string[];
+    pdfTotalPages?: number;
+  }) => void;
+  onDeleteWebRefleksiArticle: (id: number) => void;
+  onReorderWebRefleksiArticle: (id: number, direction: ReorderDirection, visibleIds?: number[]) => void;
+  onUpsertHealingSanctumItem: (payload: {
+    editId?: number | null;
+    code: string;
+    title: string;
+    subtitle: string;
+    author: string;
+    image: string;
+    affirmation: string;
+    summary: string;
+    pages: string[];
+    pdfTotalPages?: number;
+  }) => void;
+  onDeleteHealingSanctumItem: (id: number) => void;
+  onReorderHealingSanctumItem: (id: number, direction: ReorderDirection, visibleIds?: number[]) => void;
   onOpenPublicKapsul: (submenuId: KapsulWaktuSubmenuId) => void;
 }
 
@@ -74,15 +114,27 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
   kapsulFeatures,
   galeriArtworks,
   sephirotBlogs,
+  webRefleksiItems,
+  healingSanctumItems,
   onUpsertKapsulFeature,
   onDeleteKapsulFeature,
+  onReorderKapsulFeature,
   onUpsertGaleriArtwork,
   onDeleteGaleriArtwork,
+  onReorderGaleriArtwork,
   onUpsertSephirotBlog,
   onDeleteSephirotBlog,
+  onReorderSephirotBlog,
+  onUpsertWebRefleksiArticle,
+  onDeleteWebRefleksiArticle,
+  onReorderWebRefleksiArticle,
+  onUpsertHealingSanctumItem,
+  onDeleteHealingSanctumItem,
+  onReorderHealingSanctumItem,
   onOpenPublicKapsul,
 }) => {
-  const [subTab, setSubTab] = useState<'fitur' | 'galeri' | 'sephirot'>('fitur');
+  const [subTab, setSubTab] = useState<'fitur' | 'galeri' | 'sephirot' | 'web-refleksi'>('fitur');
+  const [webSubTab, setWebSubTab] = useState<'artikel' | 'healing'>('artikel');
 
   // 1. Kapsul Features state
   const [editFeatId, setEditFeatId] = useState<string | null>(null);
@@ -116,6 +168,27 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
   const [sepImage, setSepImage] = useState<string>(ASSET_IMAGES.blogCosmos);
   const [sepSummary, setSepSummary] = useState('');
   const [sepPages, setSepPages] = useState<string[]>(['']);
+
+  // 4. Web Refleksi state
+  const [editRefId, setEditRefId] = useState<number | null>(null);
+  const [refCode, setRefCode] = useState('REF-TBI-NEW.MMXXVI');
+  const [refTitle, setRefTitle] = useState('');
+  const [refSubtitle, setRefSubtitle] = useState('Kuratorial Reflektif TBI');
+  const [refAuthor, setRefAuthor] = useState('Dewan Pendiri TBI');
+  const [refImage, setRefImage] = useState<string>(ASSET_IMAGES.blogCosmos);
+  const [refSummary, setRefSummary] = useState('');
+  const [refPages, setRefPages] = useState<string[]>(['']);
+
+  // 5. Healing Sanctuary state
+  const [editHealId, setEditHealId] = useState<number | null>(null);
+  const [healCode, setHealCode] = useState('HEAL-TBI-NEW.MMXXVI');
+  const [healTitle, setHealTitle] = useState('');
+  const [healSubtitle, setHealSubtitle] = useState('Ruang Pemulihan Batin');
+  const [healAuthor, setHealAuthor] = useState('Dewan Pemulihan Batin TBI');
+  const [healImage, setHealImage] = useState<string>(ASSET_IMAGES.blogReadingHall);
+  const [healAffirmation, setHealAffirmation] = useState('Ketenangan batin membawa kejernihan pikiran.');
+  const [healSummary, setHealSummary] = useState('');
+  const [healPages, setHealPages] = useState<string[]>(['']);
 
   const handleSaveFeature = (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,6 +264,51 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
     }
   };
 
+  const handleSaveWebRefleksi = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedPages = refPages.map((p) => p.trim()).filter(Boolean);
+    onUpsertWebRefleksiArticle({
+      editId: editRefId,
+      code: refCode,
+      title: refTitle,
+      subtitle: refSubtitle,
+      author: refAuthor,
+      image: refImage,
+      summary: refSummary,
+      pages: cleanedPages,
+      pdfTotalPages: Math.max(100, cleanedPages.length),
+    });
+    if (refTitle.trim() && refSummary.trim()) {
+      setEditRefId(null);
+      setRefTitle('');
+      setRefSummary('');
+      setRefPages(['']);
+    }
+  };
+
+  const handleSaveHealing = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedPages = healPages.map((p) => p.trim()).filter(Boolean);
+    onUpsertHealingSanctumItem({
+      editId: editHealId,
+      code: healCode,
+      title: healTitle,
+      subtitle: healSubtitle,
+      author: healAuthor,
+      image: healImage,
+      affirmation: healAffirmation,
+      summary: healSummary,
+      pages: cleanedPages,
+      pdfTotalPages: Math.max(100, cleanedPages.length),
+    });
+    if (healTitle.trim() && healSummary.trim()) {
+      setEditHealId(null);
+      setHealTitle('');
+      setHealSummary('');
+      setHealPages(['']);
+    }
+  };
+
   return (
     <div className="luxury-card rounded-3xl p-6 sm:p-8 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -198,10 +316,10 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
           <KeyRound className="w-5 h-5 text-amber-700 shrink-0" />
           <div>
             <h2 className="font-serif text-lg sm:text-xl font-bold text-slate-950">
-              Manajemen Kapsul Waktu (Konseptual Blog, Galeri Seni &amp; Peta Sephirot)
+              Manajemen Kapsul Waktu &amp; Web Refleksi TBI
             </h2>
             <p className="text-xs text-slate-600">
-              Tambah, edit, atau hapus materi Kapsul Waktu. Perubahan langsung tampil pada katalog kartu dan ruang baca artikel multi-halaman.
+              Tambah, edit, atau hapus materi Kapsul Waktu, Galeri Seni, Peta Sephirot, dan Web Refleksi TBI.
             </p>
           </div>
         </div>
@@ -213,6 +331,8 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                 ? 'galeri-seni'
                 : subTab === 'sephirot'
                 ? 'peta-sephirot'
+                : subTab === 'web-refleksi'
+                ? 'web-refleksi'
                 : 'apa-itu-kapsul-waktu'
             )
           }
@@ -260,6 +380,18 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
         >
           <Network className="w-3.5 h-3.5" />
           <span>Blog Peta Sephirot ({sephirotBlogs.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('web-refleksi')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+            subTab === 'web-refleksi'
+              ? 'bg-[#141888] text-amber-300'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Web Refleksi &amp; Healing ({webRefleksiItems.length + healingSanctumItems.length})</span>
         </button>
       </div>
 
@@ -385,10 +517,10 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {kapsulFeatures.map((feat) => (
+            {kapsulFeatures.map((feat, idx) => (
               <div
                 key={feat.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
@@ -409,6 +541,13 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={feat.title}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < kapsulFeatures.length - 1}
+                    onMoveUp={() => onReorderKapsulFeature(feat.id, 'up')}
+                    onMoveDown={() => onReorderKapsulFeature(feat.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -564,10 +703,10 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {galeriArtworks.map((art) => (
+            {galeriArtworks.map((art, idx) => (
               <div
                 key={art.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
@@ -588,6 +727,13 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={art.title}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < galeriArtworks.length - 1}
+                    onMoveUp={() => onReorderGaleriArtwork(art.id, 'up')}
+                    onMoveDown={() => onReorderGaleriArtwork(art.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -770,10 +916,10 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
           </form>
 
           <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {sephirotBlogs.map((blog) => (
+            {sephirotBlogs.map((blog, idx) => (
               <div
                 key={blog.id}
-                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
@@ -794,6 +940,13 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <ReorderOrderControls
+                    itemLabel={blog.title}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < sephirotBlogs.length - 1}
+                    onMoveUp={() => onReorderSephirotBlog(blog.id, 'up')}
+                    onMoveDown={() => onReorderSephirotBlog(blog.id, 'down')}
+                  />
                   <button
                     type="button"
                     onClick={() => {
@@ -827,6 +980,417 @@ export const FounderKapsulPanel: React.FC<FounderKapsulPanelProps> = ({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* SUBTAB 4: WEB REFLEKSI & HEALING SANCTUM */}
+      {subTab === 'web-refleksi' && (
+        <div className="space-y-6">
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+            <button
+              type="button"
+              onClick={() => setWebSubTab('artikel')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                webSubTab === 'artikel'
+                  ? 'bg-[#0B1942] text-amber-200'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              Artikel Web Refleksi ({webRefleksiItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setWebSubTab('healing')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                webSubTab === 'healing'
+                  ? 'bg-[#0B1942] text-amber-200'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              Healing Sanctuary / Pemulihan Batin ({healingSanctumItems.length})
+            </button>
+          </div>
+
+          {webSubTab === 'artikel' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleSaveWebRefleksi}
+                className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3"
+              >
+                <h3 className="font-serif text-base font-bold text-slate-900">
+                  {editRefId !== null ? 'Edit Artikel Web Refleksi' : 'Tambah Artikel Web Refleksi'}
+                </h3>
+                <div>
+                  <label htmlFor="ref-title" className="block text-xs font-bold text-slate-700 mb-1">
+                    Judul Artikel Refleksi
+                  </label>
+                  <input
+                    id="ref-title"
+                    type="text"
+                    required
+                    value={refTitle}
+                    onChange={(e) => setRefTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="ref-code" className="block text-xs font-bold text-slate-700 mb-1">
+                      Kode Arsip
+                    </label>
+                    <input
+                      id="ref-code"
+                      type="text"
+                      value={refCode}
+                      onChange={(e) => setRefCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ref-author" className="block text-xs font-bold text-slate-700 mb-1">
+                      Penulis
+                    </label>
+                    <input
+                      id="ref-author"
+                      type="text"
+                      value={refAuthor}
+                      onChange={(e) => setRefAuthor(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="ref-sub" className="block text-xs font-bold text-slate-700 mb-1">
+                    Subjudul / Narasi Singkat
+                  </label>
+                  <input
+                    id="ref-sub"
+                    type="text"
+                    value={refSubtitle}
+                    onChange={(e) => setRefSubtitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="ref-img" className="block text-xs font-bold text-slate-700 mb-1">
+                    URL Gambar Sampul
+                  </label>
+                  <input
+                    id="ref-img"
+                    type="text"
+                    value={refImage}
+                    onChange={(e) => setRefImage(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="ref-sum" className="block text-xs font-bold text-slate-700 mb-1">
+                    Ringkasan / Kutipan Pembuka
+                  </label>
+                  <textarea
+                    id="ref-sum"
+                    rows={3}
+                    required
+                    value={refSummary}
+                    onChange={(e) => setRefSummary(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                  />
+                </div>
+                <MultiPageEditor
+                  textareaId="ref-p1"
+                  label="Isi Halaman Refleksi (Multi-Halaman)"
+                  pages={refPages}
+                  onChange={setRefPages}
+                  rows={4}
+                  placeholder="Tuliskan isi halaman refleksi..."
+                />
+                <div className="flex items-center justify-end gap-2">
+                  {editRefId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditRefId(null);
+                        setRefTitle('');
+                        setRefSummary('');
+                        setRefPages(['']);
+                      }}
+                      className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-[#141888] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{editRefId !== null ? 'Perbarui Artikel' : 'Tambah Artikel Refleksi'}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
+                {webRefleksiItems.map((art, idx) => (
+                  <div
+                    key={art.id}
+                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
+                        <ResilientImage
+                          src={art.image}
+                          alt={art.title}
+                          fallbackLabel={art.code}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-mono font-bold text-[#141888]">
+                          {art.blogNumberLabel} · {art.code} · {getWebRefleksiPagesList(art).length} Halaman
+                        </p>
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {art.title}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <ReorderOrderControls
+                        itemLabel={art.title}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx < webRefleksiItems.length - 1}
+                        onMoveUp={() => onReorderWebRefleksiArticle(art.id, 'up')}
+                        onMoveDown={() => onReorderWebRefleksiArticle(art.id, 'down')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditRefId(art.id);
+                          setRefCode(art.code);
+                          setRefTitle(art.title);
+                          setRefSubtitle(art.subtitle);
+                          setRefAuthor(art.author);
+                          setRefImage(art.image);
+                          setRefSummary(art.summary);
+                          setRefPages(getWebRefleksiPagesList(art));
+                        }}
+                        aria-label={`Edit artikel refleksi ${art.title}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteWebRefleksiArticle(art.id)}
+                        aria-label={`Hapus artikel refleksi ${art.title}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-red-600 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {webSubTab === 'healing' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleSaveHealing}
+                className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3"
+              >
+                <h3 className="font-serif text-base font-bold text-slate-900">
+                  {editHealId !== null ? 'Edit Healing Sanctuary' : 'Tambah Healing Sanctuary'}
+                </h3>
+                <div>
+                  <label htmlFor="heal-title" className="block text-xs font-bold text-slate-700 mb-1">
+                    Judul Panduan Pemulihan
+                  </label>
+                  <input
+                    id="heal-title"
+                    type="text"
+                    required
+                    value={healTitle}
+                    onChange={(e) => setHealTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="heal-code" className="block text-xs font-bold text-slate-700 mb-1">
+                      Kode Arsip
+                    </label>
+                    <input
+                      id="heal-code"
+                      type="text"
+                      value={healCode}
+                      onChange={(e) => setHealCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="heal-author" className="block text-xs font-bold text-slate-700 mb-1">
+                      Pembimbing
+                    </label>
+                    <input
+                      id="heal-author"
+                      type="text"
+                      value={healAuthor}
+                      onChange={(e) => setHealAuthor(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="heal-sub" className="block text-xs font-bold text-slate-700 mb-1">
+                    Subjudul
+                  </label>
+                  <input
+                    id="heal-sub"
+                    type="text"
+                    value={healSubtitle}
+                    onChange={(e) => setHealSubtitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="heal-aff" className="block text-xs font-bold text-slate-700 mb-1">
+                    Afirmasi / Kontemplasi
+                  </label>
+                  <input
+                    id="heal-aff"
+                    type="text"
+                    value={healAffirmation}
+                    onChange={(e) => setHealAffirmation(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="heal-img" className="block text-xs font-bold text-slate-700 mb-1">
+                    URL Gambar
+                  </label>
+                  <input
+                    id="heal-img"
+                    type="text"
+                    value={healImage}
+                    onChange={(e) => setHealImage(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="heal-sum" className="block text-xs font-bold text-slate-700 mb-1">
+                    Ringkasan Pemulihan
+                  </label>
+                  <textarea
+                    id="heal-sum"
+                    rows={3}
+                    required
+                    value={healSummary}
+                    onChange={(e) => setHealSummary(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                  />
+                </div>
+                <MultiPageEditor
+                  textareaId="heal-p1"
+                  label="Isi Halaman Healing Sanctuary (Multi-Halaman)"
+                  pages={healPages}
+                  onChange={setHealPages}
+                  rows={4}
+                  placeholder="Tuliskan isi panduan pemulihan batin..."
+                />
+                <div className="flex items-center justify-end gap-2">
+                  {editHealId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditHealId(null);
+                        setHealTitle('');
+                        setHealSummary('');
+                        setHealPages(['']);
+                      }}
+                      className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-[#141888] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{editHealId !== null ? 'Perbarui Sanctuary' : 'Tambah Healing Sanctuary'}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="lg:col-span-7 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
+                {healingSanctumItems.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-slate-200">
+                        <ResilientImage
+                          src={item.image}
+                          alt={item.title}
+                          fallbackLabel={item.code}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-mono font-bold text-[#141888]">
+                          {item.healingLabel} · {item.code} · {getHealingSanctumPagesList(item).length} Halaman
+                        </p>
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {item.title}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <ReorderOrderControls
+                        itemLabel={item.title}
+                        canMoveUp={idx > 0}
+                        canMoveDown={idx < healingSanctumItems.length - 1}
+                        onMoveUp={() => onReorderHealingSanctumItem(item.id, 'up')}
+                        onMoveDown={() => onReorderHealingSanctumItem(item.id, 'down')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditHealId(item.id);
+                          setHealCode(item.code);
+                          setHealTitle(item.title);
+                          setHealSubtitle(item.subtitle);
+                          setHealAuthor(item.author);
+                          setHealImage(item.image);
+                          setHealAffirmation(item.affirmation || '');
+                          setHealSummary(item.summary);
+                          setHealPages(getHealingSanctumPagesList(item));
+                        }}
+                        aria-label={`Edit healing ${item.title}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#141888] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteHealingSanctumItem(item.id)}
+                        aria-label={`Hapus healing ${item.title}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-red-600 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
